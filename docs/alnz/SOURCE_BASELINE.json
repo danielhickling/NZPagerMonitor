@@ -1,0 +1,30 @@
+{
+  "release": "ALNZ_PagerMonitor_20261223-001",
+  "upstream": "Dj3ky/PagerMonitor",
+  "upstream_last_known_commit": "d87a22d",
+  "upstream_head_confirmed": false,
+  "package_version": "2.5.0",
+  "source_archive": "ALNZ_PagerMonitor_Source_Baseline_001.tar.gz",
+  "source_archive_sha256": "8bebf0785ca774dbf1ae9b1e8f9d1d5e1a6b5df495138206e5f9e060a0604a15",
+  "imported_file_count": 283,
+  "original_files_preserved_byte_for_byte": 273,
+  "modified_exported_files": [
+    ".gitignore"
+  ],
+  "excluded_superseded_backups": [
+    "backend/backups/linz-integration-001/manifest.json",
+    "backend/backups/linz-integration-001/parseLocation.js",
+    "backend/backups/nz-parser-rev006-20261215-151707/src/routes/admin.js",
+    "backend/backups/nz-parser-rev006-20261215-151707/src/routes/client.js",
+    "backend/backups/nz-parser-rev006-20261215-151707/src/services/sdr.js",
+    "backend/backups/nz-parser-rev006-20261215-151707/src/utils/parseLocation.js",
+    "backend/scripts/geoBounds.js.original",
+    "backend/src/utils/parseLocation.js.original",
+    "backend/src/utils/parseLocation.js.rev001"
+  ],
+  "validated_patch_matches": [
+    "FENZ geocoding 003: parseLocation.js, nzFenzGeocode.js, nz_fenz_geocode.py, nz_road_intersections.py",
+    "FLEX_NEXT 001: sdr.js, flexNextParser.js"
+  ],
+  "deployment_tested": false
+}

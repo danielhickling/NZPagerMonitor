@@ -1,0 +1,22 @@
+=== Backend/client JavaScript syntax ===
+=== Frontend JavaScript and module syntax (not JSX build) ===
+=== Python syntax ===
+=== FENZ location parser ===
+ℹ tests 10
+ℹ pass 10
+=== FLEX_NEXT parser ===
+Synthetic parser tests passed.
+Native parseLine compatibility tests passed.
+=== Offline LINZ address index ===
+Ran 1 test in 0.006s
+=== FENZ resolver and intersections ===
+Ran 3 tests in 0.007s
+Ran 8 tests in 0.012s
+=== Map display ===
+12 synthetic checks passed.
+=== Feed pause and capcode entry ===
+PASS: frozen feed, live-arrival count, duplicate alerts, deletion, resume and user-change reset
+PASS: comma/newline entry, paste, leading zeros, external value changes, clearing, both CAPCODE modes
+All source-level ALNZ regression checks passed.
+
+Test environment: Node v24.24.0; Python Python 3.12.16. No live Pi or full Vite build.

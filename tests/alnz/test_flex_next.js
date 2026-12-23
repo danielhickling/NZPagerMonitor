@@ -1,0 +1,34 @@
+'use strict';
+const {parseFlexNext}=require('../../backend/src/utils/flexNextParser');
+const assert=require('node:assert/strict');
+const base='FLEX_NEXT|1600/2|04.001.A|0000123456|SS|';
+let x=parseFlexNext(base+'5|ALN|3.0.K|(EXAM123) STRU 42 EXAMPLE RD EXAMPLE CITY. (XStr FIRST ST/SECOND RD) #F1234567 | DETAILS');
+assert.equal(x.capcode,'0000123456');
+assert.equal(x.protocol,'FLEX');assert.equal(x.funcbits,3);
+assert.equal(x.fragment,'3.0.K');assert.match(x.message,/^\(EXAM123\)/);assert.ok(x.message.endsWith('| DETAILS'));
+x=parseFlexNext(base+'7|NUM|012345');assert.equal(x.message,'012345');assert.equal(x.funcbits,1);
+x=parseFlexNext(base+'2|TON|');assert.equal(x.message,'');assert.equal(x.funcbits,0);
+x=parseFlexNext(base+'5|ALN|1.1.F|partial');assert.equal(x.message,'partial');assert.equal(x.fragment,'1.1.F');
+x=parseFlexNext('FLEX_NEXT|1600/2|04.001.A|0002029568|SG|5|ALN|3.0.K|0000123456|0001234567|group text | details');
+assert.equal(x.capcode,'0002029568');assert.deepEqual(x.memberCodes,['0000123456','0001234567']);assert.equal(x.message,'group text | details');
+assert.equal(parseFlexNext(base+'5|ALN|missing fragment header'),null);
+assert.equal(parseFlexNext('FLEX|2026-12-17 12:00:00|1600/2/K/A|04.001|0001234|ALN|test'),null);
+assert.equal(parseFlexNext('POCSAG1200: Address: 12345 Function: 3 Alpha: test'),null);
+console.log('Synthetic parser tests passed.');
+// Exercise the actual patched parseLine with original regexes, normalization stubs.
+const fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync(require('node:path').join(__dirname,'../../backend/src/services/sdr.js'),'utf8');
+const regexBlock=src.slice(src.indexOf('const EOT_RE'),src.indexOf('// ── Build CLI args'));
+const parserBlock=src.slice(src.indexOf('function cleanMessage(raw)'),src.indexOf('// Alias so the multi-dongle spawner'));
+const context={normCapcode:s=>String(Number(s)),getMessageNormalizations:()=>[],
+ require:n=>{assert.equal(n,'../utils/flexNextParser');return {parseFlexNext};}};
+vm.runInNewContext(regexBlock+'\n'+parserBlock+'\nthis.parse=parseLine;',context);
+let raw=base+'5|ALN|3.0.K|TEST MESSAGE';
+let result=context.parse(raw);
+assert.equal(result.protocol,'FLEX');assert.equal(result.capcode,'123456');assert.equal(result.message,'TEST MESSAGE');assert.equal(result.raw,raw);
+result=context.parse('FLEX|2026-12-17 12:00:00|1600/2/K/A|04.001|0001234|ALN|test');
+assert.equal(result.protocol,'FLEX');assert.equal(result.message,'test');
+result=context.parse('POCSAG1200: Address: 12345 Function: 3 Alpha: test');
+assert.equal(result.protocol,'POCSAG1200');assert.equal(result.message,'test');
+assert.ok(src.includes("function handleLine(line, sourceId = 'sdr') {\n  let parsed = parseFlexNextLine(line);"));
+console.log('Native parseLine compatibility tests passed.');

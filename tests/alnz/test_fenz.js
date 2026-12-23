@@ -1,0 +1,83 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const f=require('../../backend/src/utils/nzFenzGeocode');
+const p=require('../../backend/src/utils/parseLocation');
+test('FENZ unit address plus metadata',()=>{
+ const c=f.parseFenz('(PAPA387) SPRNKLR (Alarm Type MANUAL/SMO) (Box -C33-9024) EXAMPLE SCHOOL 3\\63 EXAMPLE RD SUBURB AUCKLAND. (XStr FIRST RD/SECOND ST) (x-400000000 y-200000000) #F1234567');
+ assert.equal(c.addresses[0],'3/63 EXAMPLE RD SUBURB AUCKLAND'); assert.deepEqual(c.crosses,['FIRST RD','SECOND ST']);
+ assert.deepEqual(c.xy,[-400000000,-200000000]); assert.equal(c.incident,'#F1234567');
+});
+test('notification and ranges',()=>{
+ const c=f.parseFenz('ON CALL DISTRICT EXAMPLE NOTIFICATION: FIREALM. EXAMPLE SCHOOL. 6 - 18 EXAMPLE ST SUBURB AUCKLAND. #F1234567');
+ assert.equal(c.addresses[0],'6-18 EXAMPLE ST SUBURB AUCKLAND');
+});
+test('unknown numbers and highways',()=>{
+ const c=f.parseFenz('(EXAM123) MVC UNKN9954 SH 20 SUBURB AUCKLAND. (XStr FIRST RD/SECOND ST) #F1234567');
+ assert.deepEqual(c.addresses,[]); assert.equal(c.roads[0],'STATE HIGHWAY 20 SUBURB AUCKLAND');
+});
+test('unverified continuation withheld',()=>{
+ const c=f.parseFenz('(x-390000000 y-227000000) #F1234567(Part 2 of 2)');
+ assert.deepEqual(c.addresses,[]); assert.equal(c.xy,null);
+});
+test('scope and metadata',()=>{
+ const message='(EXAM123) MED 42 EXAMPLE RD SUBURB AUCKLAND. (XStr FIRST RD/SECOND RD)';
+ let c=p.parseLocation(message,'nz',null,'FLEX');
+ assert.equal(c.candidates[0],'42 EXAMPLE RD SUBURB AUCKLAND, New Zealand'); assert.ok(c.candidates.alnzFenzContext);
+ c=p.parseLocation(message,'nz',null,'POCSAG1200'); assert.equal(c.candidates?.alnzFenzContext,undefined);
+ c=p.parseLocation('EXAM1 RED 1 ; Flat/Unit: /31 EXAMPLE AV SUBURB','nz',null,'POCSAG1200'); assert.deepEqual(c.candidates,['31 EXAMPLE AVENUE SUBURB, New Zealand']);
+ assert.equal(f.parseFenz('This is a test periodic page. 55 19:47'),null);
+});
+test('no house number fabricated from incident id',()=>{
+ const c=f.parseFenz('(EXAM123) VEG EXAMPLE RD SUBURB AUCKLAND. #F1234567');
+ assert.deepEqual(c.addresses,[]); assert.deepEqual(c.roads,['EXAMPLE RD SUBURB AUCKLAND']);
+});
+
+const synthetic = '(EXAM123) MIN EXAMPLE SUBURB EXAMPLE CITY. (XStr FIRST RD/SECOND ST) .SMOKE. (x-400000000 y-200000000) #F1234567';
+test('locality-only message gets two cross streets and a display candidate',()=>{
+ const c=f.parseFenz(synthetic);
+ assert.deepEqual(c.intersection,{roads:['FIRST RD','SECOND ST'],locality:'EXAMPLE SUBURB EXAMPLE CITY'});
+ assert.deepEqual(c.addresses,[]); assert.deepEqual(c.roads,[]);
+ const l=p.parseLocation(synthetic,'nz',null,'FLEX');
+ assert.equal(l.candidates[0],'FIRST RD / SECOND ST EXAMPLE SUBURB EXAMPLE CITY, New Zealand');
+ assert.deepEqual(l.candidates.alnzFenzContext.intersection,c.intersection);
+});
+test('cross-street fallback refuses incomplete or corrupt messages',()=>{
+ for (const msg of [
+   synthetic.replace('FIRST RD/SECOND ST','FIRST RD/'),
+   synthetic.replace('FIRST RD/SECOND ST','FIRST RD/FIRST RD'),
+   synthetic.replace('FIRST RD/SECOND ST','FIRST RD//SECOND ST'),
+   synthetic.replace('FIRST RD/SECOND ST','UNKNOWN/SECOND ST'),
+   synthetic.replace('#F1234567',''),
+   synthetic+' (Part 1 of 2)',
+   synthetic.replace('MIN','EXERCISE'),
+   synthetic.replace('SMOKE','SMO\u0001KE'),
+   synthetic+' (x-400100000 y-200100000)',
+   synthetic.replace('EXAMPLE SUBURB EXAMPLE CITY','42 EXAMPLE RD EXAMPLE SUBURB EXAMPLE CITY'),
+   synthetic.replace('EXAMPLE SUBURB EXAMPLE CITY','EXAMPLE RD EXAMPLE SUBURB EXAMPLE CITY'),
+ ]) assert.equal(f.parseFenz(msg).intersection,undefined,msg);
+ const previous=process.env.ALNZ_FENZ_XY;
+ try {
+  process.env.ALNZ_FENZ_XY='false';
+  assert.ok(f.parseFenz(synthetic).intersection);
+  assert.equal(f.parseFenz(synthetic).xy,null);
+ } finally {
+  if (previous===undefined) delete process.env.ALNZ_FENZ_XY;
+  else process.env.ALNZ_FENZ_XY=previous;
+ }
+});
+test('FENZ intersection remains scoped to NZ FLEX',()=>{
+ for (const [country,protocol] of [['nz','POCSAG1200'],['au','FLEX'],['nz',null]]) {
+   const r=p.parseLocation(synthetic,country,null,protocol);
+   assert.equal(r.candidates?.alnzFenzContext,undefined);
+ }
+});
+
+test('locality and cross streets resolve with no XY',()=>{
+ const message=synthetic.replace(' (x-400000000 y-200000000)','');
+ const c=f.parseFenz(message);
+ assert.ok(c.intersection);
+ assert.equal(c.xy,null);
+ assert.ok(p.parseLocation(message,'nz',null,'FLEX').candidates.alnzFenzContext.intersection);
+ assert.equal(f.parseFenz(message.replace(' .SMOKE.',' .SMOKE. (x-123 y-456)')).intersection,undefined);
+});

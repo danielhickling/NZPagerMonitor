@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/../.."
+root="$PWD"
+echo '=== Backend/client JavaScript syntax ==='
+while IFS= read -r -d '' file; do node --check "$file"; done < <(find backend/src backend/scripts client/src -name '*.js' -print0)
+echo '=== Frontend JavaScript and module syntax (not JSX build) ==='
+while IFS= read -r -d '' file; do node --check "$file"; done < <(find frontend/src frontend/scripts -type f \( -name '*.js' -o -name '*.mjs' \) -print0)
+echo '=== Python syntax ==='
+python3 - <<'PY'
+import ast
+from pathlib import Path
+for path in Path('backend/data/linz').glob('*.py'):
+    ast.parse(path.read_text(),filename=str(path))
+print('Python sources parse successfully.')
+PY
+echo '=== FENZ location parser ==='
+node --test tests/alnz/test_fenz.js
+echo '=== FLEX_NEXT parser ==='
+node tests/alnz/test_flex_next.js
+echo '=== Offline LINZ address index ==='
+(cd backend/data/linz && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_nz_linz)
+echo '=== FENZ resolver and intersections ==='
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$root/backend/data/linz" python3 tests/alnz/test_fenz.py
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$root/backend/data/linz" python3 tests/alnz/test_roads.py
+echo '=== Map display ==='
+node tests/alnz/test_display.mjs
+echo '=== Feed pause and capcode entry ==='
+node tests/alnz/test_ui_logic.mjs "$root/frontend"
+echo 'All source-level ALNZ regression checks passed.'

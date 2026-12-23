@@ -1,0 +1,91 @@
+# Dependencies
+backend/node_modules/
+frontend/node_modules/
+client/node_modules/
+
+# Build output
+frontend/dist/
+frontend/public/icon-192.png
+frontend/public/icon-512.png
+frontend/public/badge-96.png
+
+# Database and runtime data (exclude user data, but keep committed resources)
+backend/data/*
+!backend/data/si_streets.json
+!backend/data/gasilska_regija.json
+
+# Environment files (contain secrets — never commit these)
+backend/.env
+client/.env
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code
+.claude/
+
+# Environment files (contain secrets)
+.env
+client/.env
+backend/.env
+frontend/.env.capacitor
+
+# Firebase credentials (contain secrets)
+backend/fcm-service-account.json
+frontend/android/app/google-services.json
+
+# Docker build artifacts
+frontend/dist
+backend/data/*
+!backend/data/si_streets.json
+!backend/data/gasilska_regija.json
+
+# Backups
+*.pmbackup
+*.pre-restore-*
+
+# ALNZ development baseline: keep source-only LINZ utilities.
+!backend/data/linz/
+backend/data/linz/*
+!backend/data/linz/*.py
+
+# Local secrets, runtime databases, recordings, and installation backups
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.raw
+*.csv
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.tgz
+*.tar.gz
+*.zip
+*.bak
+*.backup
+*.original
+*.before-*
+*.rev[0-9]*
+__pycache__/
+*.pyc
+.alnz-*/
+backend/backups/
+*service-account*.json
+*credentials*.json
+google-services.json
+GoogleService-Info.plist

@@ -1,0 +1,85 @@
+import csv,io,json,pathlib,sqlite3,sys,tempfile,unittest,zipfile
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[2]/'backend/data/linz'))
+from nz_road_intersections import build,lookup,parse_wkt
+from nz_fenz_geocode import resolve
+
+FIELDS=['WKT','road_section_id','road_id','full_road_name','road_name_label','secondary_road_name','tertiary_road_name','suburb_locality','town_city','territorial_authority','is_land']
+PRJ='GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],AUTHORITY["EPSG","4326"]]'
+LOC='TEST SUBURB TEST CITY'
+def section(sid,rid,name,wkt,loc='Test Suburb',city='Test City',label='',secondary='',land='T'):
+    return [wkt,sid,rid,name,label,secondary,'',loc,city,'Test District',land]
+def archive(path,rows,prj=PRJ):
+    buf=io.StringIO()
+    writer=csv.writer(buf);writer.writerow(FIELDS);writer.writerows(rows)
+    with zipfile.ZipFile(path,'w') as z:
+        z.writestr('nz-addresses-road-sections.csv',buf.getvalue())
+        z.writestr('nz-addresses-road-sections.prj',prj)
+    return path
+
+class Roads(unittest.TestCase):
+    def make_db(self,rows,prj=PRJ):
+        td=tempfile.TemporaryDirectory();self.addCleanup(td.cleanup)
+        root=pathlib.Path(td.name)
+        arc=archive(root/'roads.zip',rows,prj)
+        db=root/'nz_road_sections.db'
+        build(arc,db)
+        return db
+    def test_t_junction(self):
+        a=section(1,10,'Alpha Road','LINESTRING (175.0 -37.001, 175.0 -36.999)',label='Alpha Rd')
+        b=section(2,20,'Beta Street','MULTILINESTRING ((174.999 -37.0,175.0 -37.0))')
+        db=self.make_db([a,b])
+        result=lookup(db,['Alpha Rd','Beta St'],LOC)
+        self.assertEqual(result['status'],'matched')
+        self.assertAlmostEqual(result['lat'],-37.0)
+        self.assertAlmostEqual(result['lng'],175.0)
+        # order doesn't matter.
+        self.assertEqual(lookup(db,['Beta St','Alpha Road'],LOC)['status'],'matched')
+        # Actual FENZ Python resolver, separate address db is not needed for this fallback.
+        parsed={'addresses':[],'roads':[],'xy':None,'intersection':{'roads':['Alpha Rd','Beta St'],'locality':LOC}}
+        self.assertEqual(resolve(db.with_name('nz_addresses.db'),parsed)['provider'],'linz_road_intersection')
+        self.assertIsNone(resolve(db.with_name('nz_addresses.db'),{**parsed,'xy':[1,2]}))
+        self.assertEqual(lookup(db,['Alpha Rd','Beta St'],'WRONG CITY')['status'],'not_found')
+        self.assertEqual(lookup(db,['Alpha Rd','Alpha Road'],LOC)['status'],'unsupported_format')
+    def test_interior_cross_without_node(self):
+        db=self.make_db([
+         section(1,10,'Alpha Road','LINESTRING (175.0 -37.001,175.0 -36.999)'),
+         section(2,20,'Beta Street','LINESTRING (174.999 -37.0,175.001 -37.0)')])
+        self.assertEqual(lookup(db,['Alpha Rd','Beta St'],LOC)['status'],'not_found')
+    def test_shared_vertex(self):
+        db=self.make_db([
+         section(1,10,'Alpha Road','LINESTRING (175.0 -37.001,175.0 -37.0,175.0 -36.999)'),
+         section(2,20,'Beta Street','LINESTRING (174.999 -37.0,175.0 -37.0,175.001 -37.0)')])
+        self.assertEqual(lookup(db,['Alpha Rd','Beta St'],LOC)['status'],'matched')
+    def test_distinct_junctions_ambiguous(self):
+        db=self.make_db([
+         section(1,10,'Alpha Road','LINESTRING (175.0 -37.002,175.0 -36.998)'),
+         section(2,20,'Beta Street','LINESTRING (174.999 -37.001,175.0 -37.001)'),
+         section(3,20,'Beta Street','LINESTRING (174.999 -36.999,175.0 -36.999)')])
+        self.assertEqual(lookup(db,['Alpha Rd','Beta St'],LOC)['status'],'ambiguous')
+    def test_parallel_and_aliases(self):
+        db=self.make_db([
+         section(1,10,'Alpha Road','LINESTRING (175.0 -37.001,175.0 -37.0,175.001 -37.0)',secondary='Other Road'),
+         section(2,20,'Beta Street','LINESTRING (175.0 -37.001,175.0 -37.0,175.001 -37.0)'),
+         section(3,30,'Gamma Street','LINESTRING (175.000003 -37.002,175.000003 -37.001)')])
+        self.assertEqual(lookup(db,['Alpha Rd','Beta St'],LOC)['status'],'not_found')
+        self.assertEqual(lookup(db,['Alpha Rd','Other Rd'],LOC)['status'],'not_found')
+        self.assertEqual(lookup(db,['Alpha Rd','Gamma St'],LOC)['status'],'not_found')
+    def test_near_endpoint_and_locality(self):
+        # 0.2 m encoding gap is within conservative endpoint tolerance.
+        db=self.make_db([
+         section(1,10,'Alpha Road','LINESTRING (175.0 -37.001,175.0 -36.999)'),
+         section(2,20,'Beta Street','LINESTRING (174.999 -37.0,174.999998 -37.0)'),
+         section(3,21,'Beta Street','LINESTRING (174.999 -37.0005,175.0 -37.0005)',loc='Other Suburb',city='Other City')])
+        self.assertEqual(lookup(db,['Alpha Rd','Beta St'],LOC)['status'],'matched')
+    def test_bad_projection_no_partial_db(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=pathlib.Path(td)
+            arc=archive(root/'roads.zip',[section(1,10,'Alpha Road','LINESTRING (175 -37, 175 -36.9)')],prj='PROJCS["NZTM"]')
+            with self.assertRaises(ValueError): build(arc,root/'roads.db')
+            self.assertFalse((root/'roads.db').exists())
+            self.assertFalse(list(root.glob('*.building')))
+    def test_wkt(self):
+        self.assertEqual(len(parse_wkt('MULTILINESTRING ((175 -37, 175 -36.9), (174 -37, 174 -36.9))')),2)
+        for bad in ('POINT (175 -37)','LINESTRING (175 -37)','LINESTRING (175 NaN, 175 -36)','MULTILINESTRING ((175 -37,175 -36) garbage)'):
+            with self.assertRaises(ValueError): parse_wkt(bad)
+if __name__=='__main__': unittest.main(verbosity=2)

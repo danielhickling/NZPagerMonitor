@@ -1,6 +1,6 @@
 # ALNZ PagerMonitor — development baseline
 
-**Release identifier:** ALNZ_PagerMonitor_20261223-002
+**Release identifier:** ALNZ_PagerMonitor_20261223-003
 **Upstream project:** [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor) (MIT; original LICENSE preserved)  
 **Imported application versions:** frontend, backend and SDR client 2.5.0  
 **Snapshot:** source supplied by the operator on 23 December 2026.
@@ -76,7 +76,7 @@ by this baseline.
 ## Version control and upgrades
 
 The local repository preserves the ALNZ root commit, the restored-resource
-commit and both release tags.
+commit, the FENZ road-type hotfix and all three release tags.
 No remote is configured and nothing is pushed to public GitHub. If publishing
 a private remote in future, maintain original MIT attribution, review the
 inherited GitHub release workflows, and compare upstream changes deliberately
@@ -89,3 +89,12 @@ the original Pi repository, databases or .env. Prepare a controlled installer/up
 on a separate checkout. Keep the live configuration and database outside
 Git. No emergency dispatch or life-safety dependency should rely on this
 unvalidated monitor.
+
+## Build 003 live hotfix
+
+Only the NZ FLEX FENZ parser has a runtime change. GLD expands to GLADE.
+See [ALNZ changelog](docs/alnz/CHANGELOG_ALNZ.md). On the matching live source,
+the optional `tools/alnz/apply-fenz-glade.sh` script checks the old and new
+parser hashes, saves a private copy and replaces only that parser. No
+database or UI build changes; a planned service restart is required to
+load the parser. Do not use the full source archive to overwrite a live Pi.

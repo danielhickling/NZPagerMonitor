@@ -81,3 +81,32 @@ test('locality and cross streets resolve with no XY',()=>{
  assert.ok(p.parseLocation(message,'nz',null,'FLEX').candidates.alnzFenzContext.intersection);
  assert.equal(f.parseFenz(message.replace(' .SMOKE.',' .SMOKE. (x-123 y-456)')).intersection,undefined);
 });
+
+test('FENZ Glade road type is accepted and expanded for intersection lookup',()=>{
+ const text='(EXAM123, EXAM456) MVCRESC EXAMPLE SUBURB EXAMPLE CITY. (XStr FIRST RD/SECOND GLD) .TEST. #F1234567';
+ for (const suffix of ['GLD','GLADE','gld','glade']) {
+  const msg=text.replace('SECOND GLD','SECOND '+suffix);
+  const context=f.parseFenz(msg);
+  assert.equal(context.type,'MVCRESC');
+  assert.equal(context.xy,null);
+  assert.deepEqual(context.intersection.roads.map(r=>r.toUpperCase()),['FIRST RD','SECOND GLADE']);
+  const location=p.parseLocation(msg,'nz',null,'FLEX');
+  assert.equal(location.candidates[0].toUpperCase(),'FIRST RD / SECOND GLADE EXAMPLE SUBURB EXAMPLE CITY, NEW ZEALAND');
+  assert.ok(location.candidates.alnzFenzContext.intersection);
+  for (const [country,protocol] of [['nz','POCSAG1200'],['au','FLEX'],['nz',null]]) {
+   assert.equal(p.parseLocation(msg,country,null,protocol).candidates?.alnzFenzContext,undefined);
+  }
+ }
+ // Different representations of the same road are not an intersection.
+ assert.equal(f.parseFenz(text.replace('FIRST RD/SECOND GLD','SECOND GLD/SECOND GLADE')).intersection,undefined);
+ // An unrecognised suffix remains ineligible.
+ assert.equal(f.parseFenz(text.replace('SECOND GLD','SECOND XYZ')).intersection,undefined);
+});
+
+test('FENZ numbered Glade addresses normalize without using intersection fallback',()=>{
+ const text='(EXAM123) MIN 42 SECOND GLD EXAMPLE SUBURB EXAMPLE CITY. (XStr FIRST RD/THIRD ST) .TEST. #F1234567';
+ const location=p.parseLocation(text,'nz',null,'FLEX');
+ assert.equal(location.candidates[0],'42 SECOND GLADE EXAMPLE SUBURB EXAMPLE CITY, New Zealand');
+ assert.equal(location.candidates.alnzFenzContext.intersection,undefined);
+ assert.equal(p.parseLocation(text,'nz',null,'POCSAG1200').candidates?.alnzFenzContext,undefined);
+});

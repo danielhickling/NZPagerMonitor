@@ -1,0 +1,29 @@
+{
+  "release": "ALNZ_PagerMonitor_20261223-002",
+  "previous_release": "ALNZ_PagerMonitor_20261223-001",
+  "upstream_head_from_git_archive": "d87a22d2a8764ea31f36903a3878484421e3213a",
+  "archive": "ALNZ_PagerMonitor_Upstream_Resources_001.tar.gz",
+  "archive_sha256": "b255629767178aec6c3a4d72b2a8979f89a2c3413018e9744ad960c0a7e2ff4f",
+  "restored_files": {
+    ".env.example": {
+      "size": 5172,
+      "sha256": "4ae68d36b724d1300a046907edac72e536cd31c7444076ac94287fa931b3a20b"
+    },
+    "backend/.env.example": {
+      "size": 5965,
+      "sha256": "2c302906f1a059c0165baf2464f848e3729445b3237c948a62359bdc3897678c"
+    },
+    "backend/data/gasilska_regija.json": {
+      "size": 12633,
+      "sha256": "16108f153e1cdeab2478fcd691fcdb4057011d6c78f68a36a8d3001db3a83329"
+    },
+    "backend/data/si_streets.json": {
+      "size": 694630,
+      "sha256": "ee33083cb128fefd2c9a071d71f03070dc216c77ef851a5c7320c8900168a508"
+    },
+    "client/.env.example": {
+      "size": 5633,
+      "sha256": "afc5309d5d79f911af3c7ded1be3bbc02c9e9ce87a126ce7bd924a9731392785"
+    }
+  }
+}

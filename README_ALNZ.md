@@ -1,16 +1,16 @@
 # ALNZ PagerMonitor — development baseline
 
-**Release identifier:** ALNZ_PagerMonitor_20261223-001  
+**Release identifier:** ALNZ_PagerMonitor_20261223-002
 **Upstream project:** [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor) (MIT; original LICENSE preserved)  
 **Imported application versions:** frontend, backend and SDR client 2.5.0  
 **Snapshot:** source supplied by the operator on 23 December 2026.
 
 This is the local ALNZ source baseline, not an upstream Git fork with inherited
 Git history and not a production installation package. It deliberately does
-not modify or deploy to the live Raspberry Pi. The last previously observed
-upstream commit was `d87a22d` (fix logout mechanism); the exact current Pi
-HEAD was not included with the source export, so it is not asserted as the
-parent of this new root commit.
+not modify or deploy to the live Raspberry Pi. The follow-up Git archive identifies upstream HEAD as
+`d87a22d2a8764ea31f36903a3878484421e3213a` (fix logout mechanism). Its five
+tracked resources are restored unchanged. The ALNZ repository starts at our
+custom source snapshot, not at that upstream commit.
 
 ## What is preserved
 
@@ -45,40 +45,22 @@ and road index fixtures, map display and feed pause/CAPCODE logic. These are
 source and synthetic data checks, **not** a production RF or browser test.
 A full Vite build and backend installation require the npm dependencies.
 
-## Missing upstream resources — outstanding before clean installation
+## Fresh installation
 
-The operator's export intentionally excluded all environment files and runtime
-data, including these public **tracked examples/resources** referenced by the
-original scripts:
+All five missing tracked upstream resources have now been restored:
+the root, backend and client example environment files and the two
+Slovenian reference JSON files. See [ALNZ fresh-install guide](docs/alnz/FRESH_INSTALL.md)
+for a controlled, manual setup of a new Raspberry Pi using the local
+source, the lockfiles, and the separately obtained LINZ data. The guide
+does not grant passwordless sudo or replace an existing service.
 
-- `.env.example`
-- `backend/.env.example`
-- `client/.env.example`
-- `backend/data/si_streets.json`
-- `backend/data/gasilska_regija.json`
-
-The example templates are needed for the original clean-install paths. The
-Slovenian reference data is not required for the ALNZ offline NZ lookup,
-but should be restored from the matching upstream snapshot for completeness.
-Do not fabricate these or copy actual .env files. From the **existing Pi
-checkout**, export only the matching Git HEAD versions (not live files):
-
-```bash
-cd ~/pagermonitor
-git rev-parse HEAD
-git archive --format=tar.gz \
-  --output="$HOME/ALNZ_PagerMonitor_Upstream_Resources_001.tar.gz" \
-  HEAD -- .env.example backend/.env.example client/.env.example \
-  backend/data/si_streets.json backend/data/gasilska_regija.json
-```
-
-If a path does not exist at HEAD, report that rather than exporting private
-files. A fresh ALNZ installer will additionally need the NZ-specific setup
-instructions, separately imported LINZ address and road ZIPs, new user
-credentials and receiver settings. The uploaded snapshot intentionally
-includes no database, aliases, recordings, credentials, generated bundle or
-machine-specific environment file. The application remains at upstream
-version 2.5.0; the separate ALNZ tag identifies our specific development build.
+This is now a complete source baseline with respect to the five previously
+missing resources, not a tested standalone installer. Installation still
+requires Debian and npm dependencies, a supported decoder, separately
+imported LINZ data, new credentials, and receiver configuration. No database,
+aliases, recordings, credentials, generated frontend bundle or machine-specific
+environment file are included. Upstream application version remains 2.5.0;
+the ALNZ release tag identifies our build.
 
 ## Known issue to fix next
 
@@ -93,7 +75,8 @@ by this baseline.
 
 ## Version control and upgrades
 
-The new repository contains a local ALNZ root commit and the release tag.
+The local repository preserves the ALNZ root commit, the restored-resource
+commit and both release tags.
 No remote is configured and nothing is pushed to public GitHub. If publishing
 a private remote in future, maintain original MIT attribution, review the
 inherited GitHub release workflows, and compare upstream changes deliberately
@@ -102,8 +85,7 @@ retained as upstream reference, not instructions to update our live Pi.
 
 **Do not run upstream `git pull`, `update.sh`, or the web updater on the
 working receiver as a way to install this source snapshot.** Do not overwrite
-the original Pi repository, databases or .env. First finish the missing
-tracked resources, prepare a controlled installer/upgrade, and test it
+the original Pi repository, databases or .env. Prepare a controlled installer/upgrade and test it
 on a separate checkout. Keep the live configuration and database outside
 Git. No emergency dispatch or life-safety dependency should rely on this
 unvalidated monitor.

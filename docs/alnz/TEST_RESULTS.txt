@@ -1,22 +1,172 @@
 === Backend/client JavaScript syntax ===
 === Frontend JavaScript and module syntax (not JSX build) ===
 === Python syntax ===
+Python sources parse successfully.
 === FENZ location parser ===
+✔ FENZ unit address plus metadata (2.715886ms)
+✔ notification and ranges (0.41789ms)
+✔ unknown numbers and highways (0.138204ms)
+✔ unverified continuation withheld (0.084315ms)
+✔ scope and metadata (0.951841ms)
+✔ no house number fabricated from incident id (0.166126ms)
+✔ locality-only message gets two cross streets and a display candidate (2.224198ms)
+✔ cross-street fallback refuses incomplete or corrupt messages (0.462746ms)
+✔ FENZ intersection remains scoped to NZ FLEX (0.27665ms)
+✔ locality and cross streets resolve with no XY (0.227177ms)
 ℹ tests 10
+ℹ suites 0
 ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 65.061336
 === FLEX_NEXT parser ===
 Synthetic parser tests passed.
 Native parseLine compatibility tests passed.
 === Offline LINZ address index ===
-Ran 1 test in 0.006s
+test_index_and_lookup (test_nz_linz.Test.test_index_and_lookup) ... Building search index…
+{
+  "schema_version": "1",
+  "source": "Toitū Te Whenua Land Information New Zealand (LINZ), NZ Addresses, CC BY 4.0",
+  "archive": "test.zip",
+  "scanned": 7,
+  "indexed": 6,
+  "noncurrent": 1,
+  "invalid": 0
+}
+Database: /tmp/tmp3g60c04t/test.db
+Building search index…
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.005s
+
+OK
+{
+  "schema_version": "1",
+  "source": "Toitū Te Whenua Land Information New Zealand (LINZ), NZ Addresses, CC BY 4.0",
+  "archive": "test.zip",
+  "scanned": 7,
+  "indexed": 6,
+  "noncurrent": 1,
+  "invalid": 0
+}
+Database: /tmp/tmp3g60c04t/test.db
 === FENZ resolver and intersections ===
-Ran 3 tests in 0.007s
-Ran 8 tests in 0.012s
+test_cross_streets (__main__.TestFenz.test_cross_streets) ... ok
+test_projection (__main__.TestFenz.test_projection) ... ok
+test_resolver (__main__.TestFenz.test_resolver) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.008s
+
+OK
+test_bad_projection_no_partial_db (__main__.Roads.test_bad_projection_no_partial_db) ... ok
+test_distinct_junctions_ambiguous (__main__.Roads.test_distinct_junctions_ambiguous) ... {
+  "schema_version": "1",
+  "source": "Toitū Te Whenua Land Information New Zealand (LINZ), NZ Addresses: Road Sections, Layer 123109, CC BY 4.0",
+  "archive": "roads.zip",
+  "crs": "EPSG:4326",
+  "scanned": 3,
+  "indexed": 3,
+  "nonland": 0,
+  "unnamed": 0,
+  "invalid": 0
+}
+Road database: /tmp/tmp1dz6r5yp/nz_road_sections.db
+ok
+test_interior_cross_without_node (__main__.Roads.test_interior_cross_without_node) ... {
+  "schema_version": "1",
+  "source": "Toitū Te Whenua Land Information New Zealand (LINZ), NZ Addresses: Road Sections, Layer 123109, CC BY 4.0",
+  "archive": "roads.zip",
+  "crs": "EPSG:4326",
+  "scanned": 2,
+  "indexed": 2,
+  "nonland": 0,
+  "unnamed": 0,
+  "invalid": 0
+}
+Road database: /tmp/tmpll5jmh0y/nz_road_sections.db
+ok
+test_near_endpoint_and_locality (__main__.Roads.test_near_endpoint_and_locality) ... {
+  "schema_version": "1",
+  "source": "Toitū Te Whenua Land Information New Zealand (LINZ), NZ Addresses: Road Sections, Layer 123109, CC BY 4.0",
+  "archive": "roads.zip",
+  "crs": "EPSG:4326",
+  "scanned": 3,
+  "indexed": 3,
+  "nonland": 0,
+  "unnamed": 0,
+  "invalid": 0
+}
+Road database: /tmp/tmp_newwoic/nz_road_sections.db
+ok
+test_parallel_and_aliases (__main__.Roads.test_parallel_and_aliases) ... {
+  "schema_version": "1",
+  "source": "Toitū Te Whenua Land Information New Zealand (LINZ), NZ Addresses: Road Sections, Layer 123109, CC BY 4.0",
+  "archive": "roads.zip",
+  "crs": "EPSG:4326",
+  "scanned": 3,
+  "indexed": 3,
+  "nonland": 0,
+  "unnamed": 0,
+  "invalid": 0
+}
+Road database: /tmp/tmp9syc5fop/nz_road_sections.db
+ok
+test_shared_vertex (__main__.Roads.test_shared_vertex) ... {
+  "schema_version": "1",
+  "source": "Toitū Te Whenua Land Information New Zealand (LINZ), NZ Addresses: Road Sections, Layer 123109, CC BY 4.0",
+  "archive": "roads.zip",
+  "crs": "EPSG:4326",
+  "scanned": 2,
+  "indexed": 2,
+  "nonland": 0,
+  "unnamed": 0,
+  "invalid": 0
+}
+Road database: /tmp/tmp03tas3_n/nz_road_sections.db
+ok
+test_t_junction (__main__.Roads.test_t_junction) ... {
+  "schema_version": "1",
+  "source": "Toitū Te Whenua Land Information New Zealand (LINZ), NZ Addresses: Road Sections, Layer 123109, CC BY 4.0",
+  "archive": "roads.zip",
+  "crs": "EPSG:4326",
+  "scanned": 2,
+  "indexed": 2,
+  "nonland": 0,
+  "unnamed": 0,
+  "invalid": 0
+}
+Road database: /tmp/tmpslz7jeud/nz_road_sections.db
+ok
+test_wkt (__main__.Roads.test_wkt) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.010s
+
+OK
 === Map display ===
+PASS: FLEX including FLEX_NEXT
+PASS: POCSAG baud variants
+PASS: Unknown protocol only shown in All
+PASS: Same RIC across dongles, padded values and late arrival
+PASS: Different protocol address spaces remain separate
+PASS: Expiry, site ceiling and exact boundary
+PASS: Incident grouping across RICs, missing reference stays independent
+PASS: All markers restores hidden records, no input mutation
+PASS: Historical range bypasses rolling expiry
+PASS: Missing coordinates do not replace last geocoded location
+PASS: Merge deduplication and coordinate update
+PASS: Missing capcodes remain independent; valid zero coordinates accepted
 12 synthetic checks passed.
 === Feed pause and capcode entry ===
 PASS: frozen feed, live-arrival count, duplicate alerts, deletion, resume and user-change reset
 PASS: comma/newline entry, paste, leading zeros, external value changes, clearing, both CAPCODE modes
 All source-level ALNZ regression checks passed.
 
-Test environment: Node v24.24.0; Python Python 3.12.16. No live Pi or full Vite build.
+All five upstream resource hashes verified; both JSON files parsed.
+Backend/frontend lockfile root dependency specifications match.
+Existing install/update shell scripts passed bash -n.
+Test environment: Node v24.24.0; Python Python 3.12.16. No real hardware, npm dependency install or full Vite build tested.

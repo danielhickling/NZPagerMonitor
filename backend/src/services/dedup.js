@@ -65,7 +65,7 @@ const FRAGMENT_MIN_OVERLAP = 3;
 // pruning already happens per-capcode against the configured dedup window.
 const STALE_SWEEP_MS = 300_000;
 
-// capcode -> [{ message, score, id, timestamp }]
+// Protocol/function/capcode -> [{ message, score, id, timestamp }]
 const cache = new Map();
 
 function levenshtein(a, b) {
@@ -198,17 +198,27 @@ function sweepStale(now) {
  *  - { duplicate: true, update: entry }   — duplicate AND better — caller should
  *    UPDATE entry.id's row with the new text, then call recordUpdate(entry, message)
  */
-function evaluate(capcode, message) {
+function cacheKey(capcode, protocol, funcbits, multipartStatus) {
+  return JSON.stringify([String(protocol || '').toUpperCase(), String(funcbits ?? ''),
+    String(capcode), multipartStatus || '']);
+}
+function evaluate(capcode, message, protocol, funcbits, multipartStatus) {
   const cfg = getDedupConfig();
   if (!cfg.enabled || !message) return { duplicate: false };
   if (cfg.exceptCapcodes.includes(capcode)) return { duplicate: false };
   const now = Date.now();
   const windowMs = cfg.windowSeconds * 1000;
 
-  const entries = (cache.get(capcode) || []).filter(e => now - e.timestamp < windowMs);
-  cache.set(capcode, entries);
+  const key = cacheKey(capcode, protocol, funcbits, multipartStatus);
+  const entries = (cache.get(key) || []).filter(e => now - e.timestamp < windowMs);
+  cache.set(key, entries);
 
-  const match = entries.find(e => looksLikeRetransmission(e.message, message));
+  // Distinct multipart pieces and recurring network tests with changing sequence
+  // fields are not retransmissions just because their boilerplate is similar.
+  const exactOnly = Boolean(multipartStatus) ||
+    /\b(?:test|testing|heartbeat|keepalive|polling)\b/i.test(message);
+  const match = entries.find(e => (exactOnly || /\b(?:test|testing|heartbeat|keepalive|polling)\b/i.test(e.message))
+    ? e.message === message : looksLikeRetransmission(e.message, message));
   if (!match) return { duplicate: false };
 
   return scoreText(message) > match.score
@@ -217,10 +227,12 @@ function evaluate(capcode, message) {
 }
 
 // Record a freshly-inserted message so later retransmissions can match against it.
-function recordInsert(capcode, message, id) {
-  const entries = cache.get(capcode) || [];
+function recordInsert(capcode, message, id, protocol, funcbits, multipartStatus) {
+  if (typeof message !== 'string' || !message) return;
+  const key = cacheKey(capcode, protocol, funcbits, multipartStatus);
+  const entries = cache.get(key) || [];
   entries.push({ message, score: scoreText(message), id, timestamp: Date.now() });
-  cache.set(capcode, entries);
+  cache.set(key, entries);
   sweepStale(Date.now());
 }
 

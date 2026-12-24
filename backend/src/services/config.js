@@ -140,7 +140,7 @@ const FEED_FILTER_MODES    = ['show_all', 'ignore_capcodes', 'only_capcodes', 'o
 // message_type: 'all' | 'alpha' | 'numeric' — independent of mode, same as the text filters below.
 // Only meaningful for POCSAG/FLEX. Anything else (unknown protocol) always passes.
 const MESSAGE_TYPES        = ['all', 'alpha', 'numeric'];
-const FEED_FILTER_DEFAULTS = { mode: 'show_all', capcodes: [], group_ids: [], text_strings: [], text_regex: [], message_type: 'all' };
+const FEED_FILTER_DEFAULTS = { mode: 'show_all', capcodes: [], group_ids: [], text_strings: [], text_regex: [], message_type: 'all', test_capcodes: [] };
 const MAX_TEXT_FILTERS     = 100; // text_strings/text_regex run on every incoming message — bound the list size
 
 function isNumericMessage(msg) {
@@ -177,6 +177,7 @@ function getFeedFilter(orgId) {
     group_ids:    Array.isArray(raw.group_ids)    ? raw.group_ids.map(Number)     : [],
     text_strings: Array.isArray(raw.text_strings) ? raw.text_strings.map(String)  : [],
     text_regex:   Array.isArray(raw.text_regex)   ? raw.text_regex.map(String)    : [],
+    test_capcodes: Array.isArray(raw.test_capcodes) ? raw.test_capcodes.map(c=>normCapcode(String(c))) : [],
     message_type: MESSAGE_TYPES.includes(raw.message_type) ? raw.message_type : 'all',
   };
 }
@@ -199,6 +200,7 @@ function saveFeedFilter(orgId, cfg) {
     group_ids:    Array.isArray(cfg.group_ids)    ? cfg.group_ids.map(Number)  : [],
     text_strings: textStrings,
     text_regex:   textRegex,
+    test_capcodes: Array.isArray(cfg.test_capcodes) ? [...new Set(cfg.test_capcodes.map(c=>normCapcode(String(c).trim())).filter(c=>/^\d+$/.test(c)))].slice(0,100) : [],
     message_type: MESSAGE_TYPES.includes(cfg.message_type) ? cfg.message_type : 'all',
   });
   logger.info(`Feed filter saved (org=${orgId})`);
@@ -226,6 +228,8 @@ function passesFeedFilterWithConfig(msg, filter) {
     // save/load, so the message side must be normalized here too or padded live capcodes
     // (e.g. "001234567") silently fail to match an entry saved as "1234567".
     const msgCapcode = normCapcode(String(msg.capcode));
+    if (filter.test_capcodes?.includes(msgCapcode) &&
+        /\b(?:test|testing|heartbeat|keepalive|poll|polling)\b/i.test(String(msg.message || ''))) return false;
 
     if (filter.mode === 'ignore_capcodes') {
       if (filter.capcodes.includes(msgCapcode)) return false;

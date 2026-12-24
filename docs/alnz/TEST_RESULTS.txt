@@ -321,3 +321,13 @@ All source-level ALNZ regression checks passed.
 
 Build 007 source hash check: PASS; deliberate source mismatch refused.
 Live Pi deployment, production LINZ dataset and Vite build not tested in this workspace. Installer builds frontend before stopping service.
+
+Build 20261224-009
+- PASS source-level regression suite (Node 24.24.0, synthetic SQLite and LINZ fixtures).
+- PASS protocol/function-aware dedup, multipart ambiguity and provenance safeguards,
+  scoped test filtering, numbered vs street-only POCSAG, receiver counter checks.
+- PASS existing parser, address/road intersection, unit lookup, FTS maintenance,
+  map selection, feed pause, CAPCODE entry tests.
+- Frontend production build not performed: npm packages unavailable in offline
+  workspace. Installer builds using the Pi's installed dependencies before
+  changing live source. Live Pi, RF, and production LINZ outcomes not verified.

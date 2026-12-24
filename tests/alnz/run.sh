@@ -29,6 +29,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 tests/alnz/test_units.py
 echo '=== FENZ resolver and intersections ==='
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$root/backend/data/linz" python3 tests/alnz/test_fenz.py
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$root/backend/data/linz" python3 tests/alnz/test_roads.py
+echo '=== Build 009 regression checks ==='
+node --test tests/alnz/test_build009.js
 echo '=== Map display ==='
 node tests/alnz/test_display.mjs
 echo '=== Feed pause and capcode entry ==='

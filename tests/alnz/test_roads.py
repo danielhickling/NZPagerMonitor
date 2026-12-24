@@ -115,7 +115,7 @@ class Roads(unittest.TestCase):
             linz=root/'data/linz'
             utils.mkdir(parents=True)
             linz.mkdir(parents=True)
-            for name in ['parseLocation.js','nzPocsagIntersection.js','nzLinzGeocode.js']:
+            for name in ['parseLocation.js','nzPocsagIntersection.js','nzPocsagRoad.js','nzLinzGeocode.js']:
                 shutil.copyfile(source/'src/utils'/name,utils/name)
             for name in ['nz_road_intersections.py','nz_linz.py']:
                 shutil.copyfile(source/'data/linz'/name,linz/name)

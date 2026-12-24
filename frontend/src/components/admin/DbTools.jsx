@@ -47,6 +47,18 @@ export default function DbTools() {
         <button className="pm-btn" onClick={reload}><RefreshCw size={12} /> Refresh</button>
       </div>
 
+      {stats?.receivers && <div className="pm-card" style={{marginBottom:'1rem'}}>
+        <div className="pm-section-title">Receiver decoding since server start</div>
+        <p style={{fontSize:'0.75rem',color:'var(--text-3)'}}>Counts are decoded records before deduplication, not RF packet error rates. Empty tone pages may be valid.</p>
+        {stats.receivers.rows.length===0 ? <p>No decoder output since startup.</p> : <div style={{overflowX:'auto'}}>
+          <table style={{width:'100%',fontSize:'0.72rem',textAlign:'left'}}>
+            <thead><tr><th>Source / frequency</th><th>Protocol</th><th>Decoded</th><th>Empty</th><th>Suspect</th><th>Parts</th><th>Joined</th><th>Deduped</th><th>Stored</th></tr></thead>
+            <tbody>{stats.receivers.rows.map(r=><tr key={JSON.stringify([r.source_id,r.frequency,r.serial,r.protocol])}>
+              <td>{r.source_id}<br/>{r.frequency || 'Unknown'}</td><td>{r.protocol}</td><td>{r.decoded}</td><td>{r.empty}</td><td>{r.suspected_corrupt}</td><td>{r.multipart}</td><td>{r.verified+r.inferred}</td><td>{r.deduped}</td><td>{r.stored}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+      </div>}
       <div className="pm-card" style={{ marginBottom:'1rem' }}>
         <div className="pm-section-title">Statistics</div>
         {loading

@@ -15,6 +15,10 @@ const { buildDongleSourceId } = require('../utils/dongleSource');
 const { loadSdrConfigIntoEnv, getDongleConfigs, getMessageNormalizations } = require('./config');
 const { resolveDeviceIndex } = require('./rtlDevices');
 const logger = require('../utils/logger');
+const { recordDecoded } = require('./receiverDiagnostics');
+const multipart = require('./flexMultipart').createMultipart({
+  allowAdjacent: process.env.NZ_FLEX_MULTIPART_INFER === 'true'
+});
 
 // ── Regexes ───────────────────────────────────────────────────────────────────
 const EOT_RE      = /<EOT>|<NUL>|<STX>|<ETX>|\x04/gi;
@@ -549,6 +553,7 @@ async function startSdrPipeline() {
 // ── Stop (intentional) ────────────────────────────────────────────────────────
 function stopSdrPipeline() {
   stopping = true;
+  multipart.clear();
   clearTimeout(restartTimer);
   restartTimer = null;
   killOwnProcesses();
@@ -564,6 +569,7 @@ function stopSdrPipeline() {
 async function restartSdrPipeline() {
   logger.info('Manual restart…');
   stopping = true;
+  multipart.clear();
   clearTimeout(restartTimer);
   restartTimer = null;
   killOwnProcesses();
@@ -634,46 +640,37 @@ function parseLine(line) {
 }
 
 // Alias so the multi-dongle spawner code compiles — sourceId is threaded through
-const handleDecodedMessage = (msg, sourceId = 'sdr') => handleLine(msg.raw || '', sourceId);
+const handleDecodedMessage = (msg, sourceId = 'sdr', receiver = {}) => handleLine(msg.raw || '', sourceId, receiver);
 
-function handleLine(line, sourceId = 'sdr') {
-  let parsed = parseFlexNextLine(line);
-
-  const pm = POCSAG_RE.exec(line);
-  if (pm) {
-    const [, proto, capcode, funcStr, msgRaw] = pm;
-    const protocol = proto.toUpperCase();
-    const baud     = parseInt((protocol.match(/\d+/) || ['0'])[0], 10);
-    parsed = { protocol, baud, capcode: normCapcode(capcode.trim()), funcbits: parseInt(funcStr, 10), message: cleanMessage(msgRaw) };
-  }
-
-  const fmOld = !parsed && FLEX_RE_OLD.exec(line);
-  if (fmOld) {
-    const [, capcode, funcStr, , msgRaw] = fmOld;
-    parsed = { protocol: 'FLEX', baud: null, capcode: normCapcode(capcode.trim()), funcbits: parseInt(funcStr, 10), message: cleanMessage(msgRaw) };
-  }
-  const fmNew = !parsed && FLEX_RE_NEW.exec(line);
-  if (fmNew) {
-    const [, capcode, msgType, msgRaw] = fmNew;
-    parsed = { protocol: 'FLEX', baud: null, capcode: normCapcode(capcode.trim()), funcbits: FLEX_TYPE_FUNC[msgType] ?? 3, message: cleanMessage(msgRaw) };
-  }
-
+function handleLine(line, sourceId = 'sdr', receiver = {}) {
+  let parsed = parseLine(line);
   if (!parsed) return;
-
-  const dedupResult = dedup.evaluate(parsed.capcode, parsed.message);
+  const tuned = String(receiver.freq || (sourceId === 'sdr' ? process.env.RTL_FM_FREQ || '' : ''));
+  // A scanning receiver has no per-message frequency in multimon-ng output.
+  const frequency = /^\d+(?:\.\d+)?[kKmMgG]?$/.test(tuned.trim()) ? tuned.trim() : null;
+  const serial = receiver.serial || null;
+  const stats = recordDecoded(parsed, sourceId, frequency, serial);
+  if (process.env.NZ_FLEX_MULTIPART !== 'false') parsed = multipart.accept(parsed, sourceId, frequency);
+  const provenance = {protocol:parsed.protocol,funcbits:parsed.funcbits,
+    client_id:sourceId !== 'sdr' ? sourceId : null,receiver_serial:serial,
+    frequency,multipart_status:parsed.multipart_status || null};
+  if (parsed.multipart_status === 'verified') stats.verified++;
+  if (parsed.multipart_status === 'inferred') stats.inferred++;
+  const dedupResult = dedup.evaluate(parsed.capcode, parsed.message, parsed.protocol, parsed.funcbits, parsed.multipart_status);
   if (dedupResult.duplicate) {
+    stats.deduped++;
     if (dedupResult.update) {
       const { id } = dedupResult.update;
       try {
-        const coords = require('./database').updateDecodedMessage(id, parsed.message, line);
+        const coords = require('./database').updateDecodedMessage(id, parsed.message, parsed.raw, provenance);
         if (!coords) { dedup.clearCache(); return; }
         dedup.recordUpdate(dedupResult.update, parsed.message);
-        broadcast({ type: 'message_update', id, message: parsed.message, ...coords });
-        if (coords.lat == null && coords.lng == null &&
+        broadcast({ type: 'message_update', id, message: parsed.message, ...coords, ...provenance });
+        if (parsed.multipart_status !== 'inferred' && coords.lat == null && coords.lng == null &&
             (String(parsed.protocol).toUpperCase() === 'FLEX' || /^POCSAG(?:512|1200|2400)?$/i.test(String(parsed.protocol))) &&
             String(getSetting('site_settings', {}).geocodeCountry).toLowerCase() === 'nz') {
           const revised = parseLocation(parsed.message, 'nz', null, parsed.protocol);
-          if (String(parsed.protocol).toUpperCase() === 'FLEX' || revised.candidates?.alnzPocsagIntersections || revised.candidates?.alnzPocsagUnit) geocodeAddress(revised.candidates || [], 'nz', parsed.message, null)
+          if (String(parsed.protocol).toUpperCase() === 'FLEX' || revised.candidates?.alnzPocsagIntersections || revised.candidates?.alnzPocsagUnit || revised.candidates?.nzPocsagRoad) geocodeAddress(revised.candidates || [], 'nz', parsed.message, null)
             .then(result => {
               if (!result) return;
               const patch = require('./database').saveResolvedLocation(id, parsed.message, result);
@@ -695,17 +692,18 @@ function handleLine(line, sourceId = 'sdr') {
   // settlement when the message text names none. See utils/aliasPlace.js.
   const aliasName = getAliasNameForCapcode(parsed.capcode);
   const homeHint  = aliasName ? resolveAliasHome(aliasName, geocodeCountry) : null;
-  const location = parseLocation(parsed.message, geocodeCountry, homeHint, parsed.protocol);
+  const location = parsed.multipart_status === 'inferred' ? {lat:null,lng:null,candidates:[]} : parseLocation(parsed.message, geocodeCountry, homeHint, parsed.protocol);
   const { lat, lng } = location;
   // Raw, alias-agnostic — alias/group naming is resolved per-org at broadcast/read
   // time (an alias can differ per org, or be a global shared default; see services/fanout.js).
   const rawMsg = {
-    timestamp, raw: line, ...parsed, lat, lng, alias: null,
+    timestamp, ...parsed, ...provenance, lat, lng, alias: null,
     client_id: sourceId !== 'sdr' ? sourceId : null,
   };
 
   const id     = insertMessage(rawMsg);
-  dedup.recordInsert(parsed.capcode, parsed.message, id);
+  stats.stored++;
+  dedup.recordInsert(parsed.capcode, parsed.message, id, parsed.protocol, parsed.funcbits, parsed.multipart_status);
   const perOrg = broadcastAll(rawMsg, id); // resolves alias/group + applies each org's feed filter
 
   recordMessage(sourceId);
@@ -715,7 +713,7 @@ function handleLine(line, sourceId = 'sdr') {
   // Runs once for the shared raw message, not per-org — location isn't org-specific.
   ;(async () => {
     let coordsPatch = null;
-    if (!lat) {
+    if (!lat && parsed.multipart_status !== 'inferred') {
       const result = await geocodeAddress(location.candidates || [], geocodeCountry, parsed.message, homeHint).catch(() => null);
       if (result) {
         try {
@@ -798,7 +796,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
       const msg = parseLine(t); if (!msg) continue;
       state.lastMessage = new Date().toISOString();
       logger.info(`${label} [${msg.protocol}] ${msg.capcode}: ${msg.message}`);
-      handleDecodedMessage(msg, dongleSourceId);
+      handleDecodedMessage(msg, dongleSourceId, dongle);
     }
   });
 

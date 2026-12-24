@@ -53,20 +53,27 @@ router.post('/message', requireClientKey, (req, res) => {
     // same way a locally-ingested one already does.
     const capcode = normCapcode(String(rawCapcode).trim());
 
-    const dedupResult = dedup.evaluate(capcode, message);
+    const protocolName = String(protocol).toUpperCase();
+    const suppliedFrequency = typeof freq === 'string' || typeof freq === 'number' ? String(freq).trim() : '';
+    const frequency = /^\d+(?:\.\d+)?[kKmMgG]?$/.test(suppliedFrequency) ? suppliedFrequency : null;
+    const stats = require('../services/receiverDiagnostics').recordDecoded({protocol:protocolName,message},clientId || 'remote',frequency,null);
+    const multipartStatus = protocolName === 'FLEX' && /\(Part\s+\d+\s+of\s+\d+\)\s*$/i.test(message || '') ? 'partial' : null;
+    const provenance = {protocol:protocolName,funcbits:funcbits ?? null,client_id:clientId || null,frequency,multipart_status:multipartStatus};
+    const dedupResult = dedup.evaluate(capcode, message, protocolName, funcbits, multipartStatus);
     if (dedupResult.duplicate) {
+      stats.deduped++;
       if (dedupResult.update) {
         const { id } = dedupResult.update;
         try {
-          const coords = require('../services/database').updateDecodedMessage(id, message || '', raw || '');
+          const coords = require('../services/database').updateDecodedMessage(id, message || '', raw || '', provenance);
           if (!coords) { dedup.clearCache(); return res.json({ ok: true, deduped: true }); }
           dedup.recordUpdate(dedupResult.update, message);
-          broadcast({ type: 'message_update', id, message: message || '', ...coords });
+          broadcast({ type: 'message_update', id, message: message || '', ...coords, ...provenance });
           if (coords.lat == null && coords.lng == null &&
               (String(protocol).toUpperCase() === 'FLEX' || /^POCSAG(?:512|1200|2400)?$/i.test(String(protocol))) &&
               String(getSetting('site_settings', {}).geocodeCountry).toLowerCase() === 'nz') {
             const revised = parseLocation(message || '', 'nz', null, protocol);
-            if (String(protocol).toUpperCase() === 'FLEX' || revised.candidates?.alnzPocsagIntersections || revised.candidates?.alnzPocsagUnit) geocodeAddress(revised.candidates || [], 'nz', message || '', null)
+            if (String(protocol).toUpperCase() === 'FLEX' || revised.candidates?.alnzPocsagIntersections || revised.candidates?.alnzPocsagUnit || revised.candidates?.nzPocsagRoad) geocodeAddress(revised.candidates || [], 'nz', message || '', null)
               .then(result => {
                 if (!result) return;
                 const patch = require('../services/database').saveResolvedLocation(id, message || '', result);
@@ -102,7 +109,7 @@ router.post('/message', requireClientKey, (req, res) => {
     // Raw, alias-agnostic — alias/group naming is resolved per-org at broadcast/read
     // time (an alias can differ per org, or be a global shared default; see services/fanout.js).
     const rawMsg = {
-      timestamp: ts, capcode, protocol, baud, funcbits,
+      timestamp: ts, capcode, ...provenance, baud, funcbits:funcbits ?? null,
       message: message || '', raw: raw || '',
       lat, lng, alias: null,
       client_id:    clientId || null,
@@ -111,7 +118,8 @@ router.post('/message', requireClientKey, (req, res) => {
     };
 
     const id     = insertMessage(rawMsg);
-    dedup.recordInsert(capcode, message, id);
+    stats.stored++;
+    dedup.recordInsert(capcode, message, id, protocolName, funcbits, multipartStatus);
     const perOrg = broadcastAll(rawMsg, id); // resolves alias/group + applies each org's feed filter
 
     recordMessage(clientId);

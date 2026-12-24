@@ -8,14 +8,16 @@ const FENZ_ID = /#F\d{7}(?![A-Z0-9])/i;
 const XY = /\(\s*x(-?\d{8,10})\s+y(-?\d{8,10})\s*\)/gi;
 const CTRL = /[\x00-\x08\x0b-\x1f\x7f\uFFFD]/;
 const NO_MAP = new Set(['FIRETEST','EXERCISE','TEVAC','NE','ADV','FUM','BURNOFF','NOT','MCDEM','FIR2POL','FIR2AMB','POL2FIR','AMB2FIR']);
-const TYPE = /\b(?:RD|ROAD|ST|STREET|AV|AVE|AVENUE|DR|DRIVE|LA|LN|LANE|PL|PLACE|CR|CRES|CRESCENT|TCE|TER|TERRACE|CT|COURT|WAY|HWY|HIGHWAY|BLVD|BOULEVARD|CL|CLOSE|GR|GROVE|PDE|PARADE|SQ|SQUARE|CIR|CIRCLE|MW|MWY|MTWY|MOTORWAY|EXPRESSWAY|RISE|TRACK|WALK|QUAY|ESPLANADE|MEWS|LOOP|GLD|GLADE|LINE)\s+\S/i;
+const TYPE = /\b(?:RD|ROAD|ST|STREET|AV|AVE|AVENUE|DR|DRIVE|LA|LN|LANE|PL|PLACE|CR|CRES|CRESCENT|TCE|TER|TERRACE|CT|COURT|WAY|HWY|HIGHWAY|BLVD|BOULEVARD|CL|CLOSE|GR|GROVE|PDE|PARADE|SQ|SQUARE|CIR|CIRCLE|MW|MWY|MTWY|MOTORWAY|EXPRESSWAY|RISE|TRACK|WALK|QUAY|ESPLANADE|MEWS|LOOP|GLD|GLADE|LINE|CIRCUIT|CRT|CRESC|TERR|PKWY|PARKWAY)\s+\S/i;
 const HIGHWAY = /\b(?:SH|STATE HIGHWAY)\s*\d+[A-Z]?\s+\S/i;
 const NUMBER = /(?:^|\s)((?:[A-Z0-9]+\/)?\d+[A-Z]?(?:-\d+[A-Z]?)?)\s+(?=[A-Z0-9])/gi;
 const tidy = s => s.trim().replace(/\s+/g,' ');
 function normalise(s) {
   return tidy(s.replace(/\\/g,'/').replace(/\s*[-–—]\s*(?=\d)/g,'-')
     .replace(/\bLA(?=\s)/gi,'LANE').replace(/\b(?:MWY|MW)(?=\s)/gi,'MOTORWAY')
-    .replace(/\bGLD(?=\s|$)/gi,'GLADE'));
+    .replace(/\bGLD(?=\s|$)/gi,'GLADE')
+    .replace(/\bCRT(?=\s|$)/gi,'COURT').replace(/\bCRESC(?=\s|$)/gi,'CRESCENT')
+    .replace(/\bTERR(?=\s|$)/gi,'TERRACE').replace(/\bPKWY(?=\s|$)/gi,'PARKWAY'));
 }
 function roadLike(s) { return TYPE.test(s) || HIGHWAY.test(s); }
 function variants(s) {
@@ -95,7 +97,7 @@ function parseFenz(text) {
   const pair = crossRaw?.split('/').map(tidy) || [];
   const locality = tidy(area.trim().replace(/\.\s*$/, ''));
   const namedRoad = r => r.length <= 120 &&
-    /^[\p{L}\p{N}][\p{L}\p{M}\p{N}'’ .-]*\s(?:RD|ROAD|ST|STREET|AV|AVE|AVENUE|DR|DRIVE|LA|LN|LANE|PL|PLACE|CR|CRES|CRESCENT|TCE|TER|TERRACE|CT|COURT|WAY|HWY|HIGHWAY|BLVD|BOULEVARD|CL|CLOSE|GR|GROVE|PDE|PARADE|SQ|SQUARE|CIR|CIRCLE|MW|MWY|MTWY|MOTORWAY|EXPRESSWAY|RISE|TRACK|WALK|QUAY|ESPLANADE|MEWS|LOOP|GLD|GLADE|LINE)(?:\s(?:N|S|E|W|NORTH|SOUTH|EAST|WEST))?$/iu.test(r);
+    /^[\p{L}\p{N}][\p{L}\p{M}\p{N}'’ .-]*\s(?:RD|ROAD|ST|STREET|AV|AVE|AVENUE|DR|DRIVE|LA|LN|LANE|PL|PLACE|CR|CRES|CRESCENT|TCE|TER|TERRACE|CT|COURT|WAY|HWY|HIGHWAY|BLVD|BOULEVARD|CL|CLOSE|GR|GROVE|PDE|PARADE|SQ|SQUARE|CIR|CIRCLE|MW|MWY|MTWY|MOTORWAY|EXPRESSWAY|RISE|TRACK|WALK|QUAY|ESPLANADE|MEWS|LOOP|GLD|GLADE|LINE|CIRCUIT|CRT|CRESC|TERR|PKWY|PARKWAY)(?:\s(?:N|S|E|W|NORTH|SOUTH|EAST|WEST))?$/iu.test(r);
   const hasMalformedXY = coords.length > 1 || (coords.length === 0 && /\(\s*x(?=[-\d])/i.test(source));
   if (header && incident && !hasMalformedXY && !truncated && !NO_MAP.has(type) &&
       !CTRL.test(source) && !candidates.addresses.length && !candidates.roads.length &&

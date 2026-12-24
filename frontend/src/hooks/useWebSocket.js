@@ -196,6 +196,7 @@ export function useWebSocket(backendUrl) {
         } else if (data.type === 'message_update') {
           setMessages(prev => prev.map(m =>
             m.id === data.id ? { ...m, message: data.message,
+              ...(Object.hasOwn(data,'frequency') ? {frequency:data.frequency,receiver_serial:data.receiver_serial,multipart_status:data.multipart_status,client_id:data.client_id,client_name:m.client_id===data.client_id?m.client_name:null} : {}),
               ...(Object.hasOwn(data, 'lat') ? { lat: data.lat, lng: data.lng, location_approximate: data.location_approximate || 0 } : {}) } : m
           ));
         } else if (data.type === 'message_location') {

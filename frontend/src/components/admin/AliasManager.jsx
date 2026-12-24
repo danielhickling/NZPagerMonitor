@@ -1,3 +1,4 @@
+import { adminFetchUnidentified } from '../../utils/api.js';
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { Tag, Trash2, Save, Pencil, X, Upload, Download, Search } from 'lucide-react';
 import ActivityFeed from './ActivityFeed.jsx';
@@ -73,6 +74,9 @@ export default function AliasManager({ prefillCapcode, onPrefillHandled }) {
   const aliases = Array.isArray(aliasesRaw) ? aliasesRaw : [];
   const groups  = Array.isArray(groupsRaw)  ? groupsRaw  : [];
 
+  const [unidentified,setUnidentified] = useState(null);
+  const [reviewError,setReviewError] = useState(null);
+  const [reviewLoading,setReviewLoading] = useState(false);
   const [form, setForm]       = useState({ ...EMPTY });
   const [editing, setEditing] = useState(null);
   const [overriding, setOverriding] = useState(false); // org-admin editing a global row → creates their own override, doesn't touch the shared one
@@ -231,6 +235,27 @@ export default function AliasManager({ prefillCapcode, onPrefillHandled }) {
       </div>
 
       <Flash msg={msg} />
+
+      {isPlatformAdmin && <div className="pm-card" style={{marginBottom:'1rem'}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'0.5rem'}}>
+          <div className="pm-section-title">Unidentified CAPCODEs</div>
+          <button className="pm-btn" disabled={reviewLoading} onClick={async()=>{
+            setReviewLoading(true);setReviewError(null);
+            try {setUnidentified(await adminFetchUnidentified());}
+            catch(e){setReviewError(e.message);}
+            finally{setReviewLoading(false);}
+          }}>{reviewLoading?'Loading…':'Review last 7 days'}</button>
+        </div>
+        <p style={{fontSize:'0.75rem',color:'var(--text-3)'}}>Up to 100 most active codes without an alias in this organization. Select a code to add a name manually.</p>
+        {reviewError && <p style={{color:'var(--accent-red)'}}>{reviewError}</p>}
+        {unidentified && <div style={{maxHeight:'260px',overflow:'auto'}}>
+          {unidentified.rows.length===0 && <p>No unidentified codes found.</p>}
+          {unidentified.rows.map(r=><div key={r.capcode} style={{display:'flex',alignItems:'center',gap:'0.7rem',padding:'0.35rem 0',borderBottom:'1px solid var(--border)',fontSize:'0.8rem'}}>
+            <button className="pm-btn" onClick={()=>{cancelEdit();setForm({...EMPTY,capcode:r.capcode});}}>{r.capcode}</button>
+            <span style={{flex:1}}>{r.protocols}</span><span>{r.n} messages</span>
+          </div>)}
+        </div>}
+      </div>}
 
       {/* Form */}
       <div className="pm-card" style={{ marginBottom:'1rem', borderColor: editing ? 'color-mix(in srgb, var(--accent-amber) 30%, transparent)' : 'var(--border)' }}>

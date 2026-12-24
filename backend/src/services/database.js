@@ -53,7 +53,10 @@ function initDb() {
       lat       REAL,
       lng       REAL,
       location_approximate INTEGER NOT NULL DEFAULT 0,
-      client_id TEXT
+      client_id TEXT,
+      receiver_serial TEXT,
+      frequency TEXT,
+      multipart_status TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp DESC);
     CREATE INDEX IF NOT EXISTS idx_messages_capcode   ON messages(capcode);
@@ -544,6 +547,10 @@ function _migrate() {
     logger.info('Migration: added client_id to messages');
   }
 
+  for (const column of ['receiver_serial','frequency','multipart_status']) {
+    if (!msgColumns.includes(column)) db.exec('ALTER TABLE messages ADD COLUMN ' + column + ' TEXT');
+  }
+
   // sdr_clients gets its full column set (display_name, etc.) here too — otherwise it's only
   // migrated in on first remote-client contact, and queries joining on it (getHistory,
   // searchMessages) would throw "no such column: display_name" on servers with no remote clients.
@@ -696,15 +703,15 @@ function enrichSourceLabels(rows) {
 function saveResolvedLocation(id, expectedMessage, result) {
   return require('./messageLocation').saveResolvedLocation(getDb(), id, expectedMessage, result);
 }
-function updateDecodedMessage(id, message, raw) {
-  return require('./messageLocation').updateDecodedMessage(getDb(), id, message, raw);
+function updateDecodedMessage(id, message, raw, identity) {
+  return require('./messageLocation').updateDecodedMessage(getDb(), id, message, raw, identity);
 }
 
 function insertMessage(msg) {
   const info = getDb().prepare(`
-    INSERT INTO messages (timestamp, capcode, alias, protocol, baud, funcbits, message, raw, lat, lng, client_id)
-    VALUES (@timestamp, @capcode, @alias, @protocol, @baud, @funcbits, @message, @raw, @lat, @lng, @client_id)
-  `).run({ ...msg, lat: msg.lat ?? null, lng: msg.lng ?? null, client_id: msg.client_id ?? null });
+    INSERT INTO messages (timestamp, capcode, alias, protocol, baud, funcbits, message, raw, lat, lng, client_id, receiver_serial, frequency, multipart_status)
+    VALUES (@timestamp, @capcode, @alias, @protocol, @baud, @funcbits, @message, @raw, @lat, @lng, @client_id, @receiver_serial, @frequency, @multipart_status)
+  `).run({ ...msg, lat: msg.lat ?? null, lng: msg.lng ?? null, client_id: msg.client_id ?? null, receiver_serial:msg.receiver_serial ?? null, frequency:msg.frequency ?? null, multipart_status:msg.multipart_status ?? null });
   return info.lastInsertRowid;
 }
 

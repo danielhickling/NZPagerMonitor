@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261224--008-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261224--009-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261224-008** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261224-009** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -23,9 +23,19 @@ contain ALNZ; existing installations do not need to be renamed or rebuilt
 to use the new display name.
 
 [Fresh Raspberry Pi setup](docs/alnz/FRESH_INSTALL.md) ·
-[Upgrade Build 007 to 008](docs/alnz/UPGRADE_008.md) ·
+[Upgrade Build 008 to 009](docs/alnz/UPGRADE_009.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 009 improvements
+
+Protocol-aware retransmission deduplication, conservative local FLEX_NEXT
+multipart joining, optional scoped test-traffic filtering, exact offline
+POCSAG street references, additional FENZ street abbreviations, receiver
+diagnostics, expanded CSV export and unidentified CAPCODE review.
+See the [Build 009 guide](docs/alnz/UPGRADE_009.md) for safeguards, configuration
+and installation. The synthetic suite passed; the live Pi and production
+frontend build still require validation.
 
 ## What is different from upstream PagerMonitor?
 
@@ -139,7 +149,7 @@ datasets and generated databases are not part of this repository.
 ### Existing NZ Pager Monitor installation
 
 Use the matching numbered upgrade package. For the current release, follow
-[Build 007 → 008](docs/alnz/UPGRADE_008.md). The installer verifies the source
+[Build 008 → 009](docs/alnz/UPGRADE_009.md). The installer verifies the source
 hashes, runs regression checks and builds the frontend in staging before
 stopping the service. It makes private backups, applies only the listed
 changes and checks health after restart.
@@ -173,7 +183,7 @@ system.
 
 - [Fresh installation](docs/alnz/FRESH_INSTALL.md)
 - [NZ Pager Monitor change history](docs/alnz/CHANGELOG_ALNZ.md)
-- [Upgrade 004](docs/alnz/UPGRADE_004.md) · [005](docs/alnz/UPGRADE_005.md) · [006](docs/alnz/UPGRADE_006.md) · [007](docs/alnz/UPGRADE_007.md) · [008](docs/alnz/UPGRADE_008.md)
+- [Upgrade 004](docs/alnz/UPGRADE_004.md) · [005](docs/alnz/UPGRADE_005.md) · [006](docs/alnz/UPGRADE_006.md) · [007](docs/alnz/UPGRADE_007.md) · [008](docs/alnz/UPGRADE_008.md) · [009](docs/alnz/UPGRADE_009.md)
 - [Source provenance and Git workflow](README_ALNZ.md)
 - [Imported upstream feature reference](README_UPSTREAM.md)
 - [Original upstream changelog](CHANGELOG.md)

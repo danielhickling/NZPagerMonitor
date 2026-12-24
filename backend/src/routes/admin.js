@@ -210,10 +210,17 @@ router.post('/messages/:id/regeocode', platformOnly, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-router.get('/db/export', platformOnly, (_req, res) => {
+router.get('/db/export', platformOnly, (req, res) => {
   try {
-    const rows    = getDb().prepare('SELECT * FROM messages ORDER BY id ASC').all();
-    const headers = ['id','timestamp','capcode','alias','protocol','baud','funcbits','message','raw'];
+    const aliases = new Map(getAliases(req.session.orgId).map(a=>[a.capcode,a.name]));
+    const rows = getDb().prepare('SELECT m.*, c.display_name AS receiver_name FROM messages m LEFT JOIN sdr_clients c ON c.id=m.client_id ORDER BY m.id ASC').all();
+    const sources = new Map(require('../services/database').getSourceOptions().map(x=>[x.id,x.label]));
+    for (const row of rows) {
+      row.alias = aliases.get(row.capcode) || '';
+      row.receiver_name ||= sources.get(row.client_id) || row.client_id || 'Local SDR';
+      row.location_precision = row.lat == null || row.lng == null ? 'unmapped' : row.location_approximate ? 'approximate' : 'resolved';
+    }
+    const headers = ['id','timestamp','capcode','alias','protocol','baud','funcbits','message','raw','client_id','receiver_name','receiver_serial','frequency','lat','lng','location_approximate','location_precision','multipart_status'];
     const csv = [headers.join(','), ...rows.map(r => headers.map(h => `"${String(r[h]??'').replace(/"/g,'""')}"`).join(','))].join('\r\n');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="pagermonitor-${Date.now()}.csv"`);
@@ -230,7 +237,7 @@ router.get('/db/stats', platformOnly, (_req, res) => {
     const protocols = db.prepare('SELECT protocol, COUNT(*) as n FROM messages GROUP BY protocol ORDER BY n DESC').all();
     const topCodes  = db.prepare('SELECT capcode, COUNT(*) as n FROM messages GROUP BY capcode ORDER BY n DESC LIMIT 10').all();
     const dbSize    = db.prepare("SELECT page_count*page_size as size FROM pragma_page_count(), pragma_page_size()").get();
-    res.json({ total: total.n, today: today.n, lastHour: lastHour.n, protocols, topCodes, dbSize: dbSize.size });
+    res.json({ total: total.n, today: today.n, lastHour: lastHour.n, protocols, topCodes, dbSize: dbSize.size, receivers: require('../services/receiverDiagnostics').getReceiverDiagnostics() });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -365,6 +372,24 @@ router.post('/groups/import', express.text({ type: 'text/csv', limit: '1mb' }), 
 });
 
 // ── Aliases (admin — with group_id support; org-scoped like groups) ───────────
+// Platform-only diagnostic; absence is evaluated against the selected org's
+// effective alias library, not another organization's aliases.
+router.get('/aliases/unidentified', platformOnly, (req,res) => {
+  try {
+    const org = req.session.orgId;
+    const limit = Math.max(1,Math.min(500,parseInt(req.query.limit,10)||100));
+    const days = Math.max(1,Math.min(30,parseInt(req.query.days,10)||7));
+    const rows = getDb().prepare(`
+      SELECT m.capcode, COUNT(*) AS n, GROUP_CONCAT(DISTINCT m.protocol) AS protocols,
+             MAX(m.timestamp) AS last_seen
+      FROM messages m
+      WHERE m.timestamp >= ? AND NOT EXISTS (
+        SELECT 1 FROM aliases a WHERE a.capcode=m.capcode AND (a.org_id=? OR a.org_id IS NULL))
+      GROUP BY m.capcode ORDER BY n DESC,m.capcode LIMIT ?
+    `).all(new Date(Date.now()-days*86400000).toISOString(),org,limit);
+    res.json({days,rows});
+  } catch (e) { res.status(500).json({error:e.message}); }
+});
 router.get('/aliases', (req, res) => { try { res.json(getAliases(req.session.orgId)); } catch (e) { res.status(500).json({ error: e.message }); } });
 router.put('/aliases/:capcode', (req, res) => {
   try {

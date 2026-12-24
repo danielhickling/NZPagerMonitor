@@ -30,5 +30,5 @@ result=context.parse('FLEX|2026-12-17 12:00:00|1600/2/K/A|04.001|0001234|ALN|tes
 assert.equal(result.protocol,'FLEX');assert.equal(result.message,'test');
 result=context.parse('POCSAG1200: Address: 12345 Function: 3 Alpha: test');
 assert.equal(result.protocol,'POCSAG1200');assert.equal(result.message,'test');
-assert.ok(src.includes("function handleLine(line, sourceId = 'sdr') {\n  let parsed = parseFlexNextLine(line);"));
+assert.ok(src.includes("function handleLine(line, sourceId = 'sdr', receiver = {}) {\n  let parsed = parseLine(line);"));
 console.log('Native parseLine compatibility tests passed.');

@@ -53,4 +53,4 @@ Source tests use synthetic fixtures. Run a frontend production build when
 changing JSX or shared display modules. Review the per-build upgrade
 manifest and test on a separate installation before changing a running
 receiver. See the [fresh setup guide](docs/alnz/FRESH_INSTALL.md) and
-[Build 008 upgrade guide](docs/alnz/UPGRADE_008.md).
+[Build 009 upgrade guide](docs/alnz/UPGRADE_009.md).

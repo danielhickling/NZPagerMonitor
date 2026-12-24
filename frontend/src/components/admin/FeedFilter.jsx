@@ -122,7 +122,7 @@ const MESSAGE_TYPES = [
   { id: 'numeric', label: 'Numeric only' },
 ];
 
-const DEFAULTS = { mode: 'show_all', capcodes: [], group_ids: [], text_strings: [], text_regex: [], message_type: 'all' };
+const DEFAULTS = { mode: 'show_all', capcodes: [], group_ids: [], text_strings: [], text_regex: [], message_type: 'all', test_capcodes: [] };
 
 function sanitise(raw) {
   if (!raw || typeof raw !== 'object') return { ...DEFAULTS };
@@ -132,6 +132,7 @@ function sanitise(raw) {
     group_ids:    Array.isArray(raw.group_ids)    ? raw.group_ids.map(Number) : [],
     text_strings: Array.isArray(raw.text_strings) ? raw.text_strings : [],
     text_regex:   Array.isArray(raw.text_regex)   ? raw.text_regex : [],
+    test_capcodes: Array.isArray(raw.test_capcodes) ? raw.test_capcodes : [],
     message_type: MESSAGE_TYPES.map(t => t.id).includes(raw.message_type) ? raw.message_type : 'all',
   };
 }
@@ -196,7 +197,7 @@ export default function FeedFilter() {
   );
 
   const safe        = sanitise(filter);
-  const isFiltering = safe.mode !== 'show_all' || safe.text_strings.length > 0 || safe.text_regex.length > 0 || safe.message_type !== 'all';
+  const isFiltering = safe.mode !== 'show_all' || safe.text_strings.length > 0 || safe.text_regex.length > 0 || safe.test_capcodes.length > 0 || safe.message_type !== 'all';
   const pocsagModeConflicts = findPocsagModeConflicts(safe.message_type, sdrConfig, dongles);
 
   return (
@@ -437,10 +438,19 @@ export default function FeedFilter() {
       </div>
 
       <div className="pm-card" style={{ marginBottom: '1rem' }}>
+        <div className="pm-section-title">Recurring test traffic</div>
+        <label className="pm-label">Test CAPCODEs (one per line or comma-separated)</label>
+        <CapcodeTextarea className="pm-input" rows={3} items={safe.test_capcodes}
+          onChange={items=>setFilter(f=>({...sanitise(f),test_capcodes:items}))}
+          placeholder="1234567" style={{resize:'vertical',fontFamily:'monospace'}} />
+        <p style={{fontSize:'0.75rem',color:'var(--text-3)'}}>Optional. Hide messages only when a listed CAPCODE also contains a whole-word test, testing, heartbeat, keepalive, poll or polling keyword. Other messages from the same code remain visible. Records are retained. Review before enabling.</p>
+      </div>
+
+      <div className="pm-card" style={{ marginBottom: '1rem' }}>
         <div className="pm-section-title">Message content filters</div>
         <div style={{ fontSize: '0.75rem', color: 'var(--text-3)', marginBottom: '0.7rem', lineHeight: 1.55 }}>
           These filters run <strong>after</strong> the selected mode above. If a message body contains one of the strings
-          or matches one of the regex patterns below, it is dropped completely and never stored.
+          or matches one of the regex patterns below, it is hidden from this organization’s feed and history; the original record remains in the database.
         </div>
 
         <div style={{ display: 'grid', gap: '0.85rem' }}>
@@ -448,9 +458,9 @@ export default function FeedFilter() {
             <div className="pm-section-title" style={{ marginBottom: '0.35rem' }}>
               Drop when message contains one of these strings
             </div>
-            <textarea className="pm-input" rows={4}
-              value={safe.text_strings.join('\n')}
-              onChange={e => setFilter(f => ({ ...sanitise(f), text_strings: setListField(e.target.value) }))}
+            <CapcodeTextarea className="pm-input" rows={4}
+              items={safe.text_strings}
+              onChange={items => setFilter(f => ({ ...sanitise(f), text_strings: items }))}
               placeholder={'Test message\nRoutine alert\nSystem check'}
               style={{ resize: 'vertical', fontFamily: 'monospace', fontSize: '0.8rem' }} />
             <div style={{ fontSize: '0.73rem', color: 'var(--text-3)', marginTop: '0.35rem' }}>

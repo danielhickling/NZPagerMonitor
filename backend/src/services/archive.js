@@ -37,6 +37,9 @@ function getArchiveDb() {
       lng       REAL,
       location_approximate INTEGER NOT NULL DEFAULT 0,
       client_id TEXT,
+      receiver_serial TEXT,
+      frequency TEXT,
+      multipart_status TEXT,
       archived_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_arch_timestamp ON messages(timestamp DESC);
@@ -61,6 +64,9 @@ function getArchiveDb() {
   if (!cols.includes('location_approximate')) {
     archiveDb.exec('ALTER TABLE messages ADD COLUMN location_approximate INTEGER NOT NULL DEFAULT 0');
   }
+  for (const column of ['receiver_serial','frequency','multipart_status']) {
+    if (!cols.includes(column)) archiveDb.exec('ALTER TABLE messages ADD COLUMN ' + column + ' TEXT');
+  }
   if (initializeMessageFts(archiveDb)) logger.info('Rebuilt inconsistent archive FTS index');
   logger.info(`Archive DB at ${ARCHIVE_PATH}`);
   return archiveDb;
@@ -81,9 +87,9 @@ function archiveOldMessages(days) {
 
   const insertArch = arch.prepare(`
     INSERT OR IGNORE INTO messages
-      (id, timestamp, capcode, alias, protocol, baud, funcbits, message, raw, lat, lng, location_approximate, client_id)
+      (id, timestamp, capcode, alias, protocol, baud, funcbits, message, raw, lat, lng, location_approximate, client_id, receiver_serial, frequency, multipart_status)
     VALUES
-      (@id, @timestamp, @capcode, @alias, @protocol, @baud, @funcbits, @message, @raw, @lat, @lng, @location_approximate, @client_id)
+      (@id, @timestamp, @capcode, @alias, @protocol, @baud, @funcbits, @message, @raw, @lat, @lng, @location_approximate, @client_id, @receiver_serial, @frequency, @multipart_status)
   `);
 
   const deleteMsg = main.prepare('DELETE FROM messages WHERE id = ?');

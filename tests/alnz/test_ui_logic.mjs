@@ -78,5 +78,5 @@ assert.equal(syncDraft(draft,['9999999'],parse),'9999999');
 edit('');
 assert.deepEqual(items,[]);
 assert.equal(draft,'');
-assert.equal((filter.match(/<CapcodeTextarea className=/g)||[]).length,2);
+assert.equal((filter.match(/<CapcodeTextarea className=/g)||[]).length,4);
 console.log('PASS: comma/newline entry, paste, leading zeros, external value changes, clearing, both CAPCODE modes');

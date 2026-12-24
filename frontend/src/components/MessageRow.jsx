@@ -181,6 +181,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
           <div style={{ flex:1, minWidth:0, overflow:'hidden', marginLeft:'0.35rem',
             WebkitMaskImage:'linear-gradient(to right, black 82%, transparent 100%)',
             maskImage:'linear-gradient(to right, black 82%, transparent 100%)' }}>
+            {msg.multipart_status === 'inferred' && <span style={{color:'var(--accent-amber)',fontSize:'0.7rem',marginRight:'0.4rem'}}>Inferred multipart · </span>}
             {msg.message
               ? <HighlightedMsg text={msg.message} rules={highlightRules}
                   style={{ fontFamily:'monospace', fontSize:'0.875rem', display:'block',
@@ -284,6 +285,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
           <div style={{ fontFamily:'monospace', fontSize:'0.82rem', color: msg.message ? 'var(--text-msg)' : 'var(--text-3)',
             fontStyle: msg.message ? 'normal' : 'italic', lineHeight:1.4,
             wordBreak:'break-word', whiteSpace:'normal' }}>
+            {msg.multipart_status === 'inferred' && <span style={{color:'var(--accent-amber)',fontSize:'0.7rem',marginRight:'0.4rem'}}>Inferred multipart · </span>}
             {msg.message
               ? <HighlightedMsg text={msg.message} rules={highlightRules} />
               : t('messageRow.toneOnly')
@@ -305,6 +307,10 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
               {groupName   && <Field label={t('messageRow.field.group')}  v={groupName} />}
               {msg.parent_group_name && <Field label={t('messageRow.field.parentGroup')} v={msg.parent_group_name} />}
               {clientLabel && <Field label={t('messageRow.field.source')} v={clientLabel} mono={!msg.client_name} />}
+              {msg.receiver_serial && <Field label="Receiver serial" v={msg.receiver_serial} mono />}
+              {msg.frequency && <Field label="Frequency" v={msg.frequency} mono />}
+              {msg.multipart_status && <Field label="Multipart status" v={msg.multipart_status==='verified'?'Joined — matching incident ID':msg.multipart_status==='inferred'?'Joined — inferred, verify before use':'Partial message'} />}
+
               {(geoResult || (msg.lat && msg.lng)) && (
                 <Field label={(geoResult ? geoResult.location_approximate : msg.location_approximate) ? approximateLocationLabel(msg) : t('messageRow.field.location')} mono
                   v={geoResult

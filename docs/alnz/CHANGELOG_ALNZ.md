@@ -3,6 +3,14 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261224-009
+- Protocol/function-aware deduplication with a database identity guard and original receiver provenance for revised decodes.
+- Conservative local FLEX_NEXT two-part FENZ joining with matching explicit incident identifiers; opt-in next-frame inference is labelled and not auto-geocoded.
+- Opt-in CAPCODE plus test-keyword feed filtering; retained original database records.
+- Exact offline NZ POCSAG street-only reference fallback and additional FENZ road suffix variants.
+- Receiver diagnostics, organization-aware CSV alias export, receiver metadata and location precision, and unidentified CAPCODE review.
+- Additive live/archive database migrations, source hash-guarded updater, and synthetic regression checks; live Pi and production frontend build pending installation.
+
 ## 20261224-008
 - NZ POCSAG Flat/Unit addresses support a unique main property reference when the exact unit is absent from LINZ. Exact units have priority; ambiguous or missing properties remain unmapped. No changes to the LINZ schema or FENZ geocoding.
 - Persist approximate property coordinates using the existing accuracy flag; prevent replacement of verified pins and retry on a clearer retransmission when the previous approximation has been cleared.

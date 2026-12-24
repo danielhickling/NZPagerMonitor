@@ -58,6 +58,7 @@ export const adminFetchDedup        = () => A('GET', '/admin/dedup');
 export const adminFetchRules        = () => A('GET', '/admin/rules');
 export const adminFetchGroups       = () => A('GET', '/admin/groups');
 export const adminFetchAliases      = () => A('GET', '/admin/aliases');
+export const adminFetchUnidentified = () => A('GET', '/admin/aliases/unidentified?days=7&limit=100');
 
 export const adminSdrStart        = ()    => A('POST', '/admin/sdr/start');
 export const adminSdrStop         = ()    => A('POST', '/admin/sdr/stop');

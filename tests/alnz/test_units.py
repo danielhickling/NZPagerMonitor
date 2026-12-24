@@ -59,9 +59,10 @@ class UnitLookup(unittest.TestCase):
     def test_node_to_python(self):
         utils=self.root/'src/utils'
         utils.mkdir(parents=True)
-        for name in ['parseLocation.js','nzPocsagIntersection.js','nzLinzGeocode.js','nzFenzGeocode.js']:
+        for name in ['parseLocation.js','nzPocsagIntersection.js','nzPocsagRoad.js','nzLinzGeocode.js','nzFenzGeocode.js']:
             shutil.copyfile(ROOT/'src/utils'/name,utils/name)
         shutil.copyfile(ROOT/'data/linz/nz_linz.py',self.linz/'nz_linz.py')
+        shutil.copyfile(ROOT/'data/linz/nz_fenz_geocode.py',self.linz/'nz_fenz_geocode.py')
         js="""const p=require(process.argv[1]);
 (async()=>{
  const results=[];
@@ -71,7 +72,10 @@ class UnitLookup(unittest.TestCase):
   ['POCSAG2400','4/1228 ALPHA RD EXAMPLE SUBURB'],
   ['POCSAG1200','99/24 ALPHA RD EXAMPLE SUBURB'],
   ['POCSAG1200','/1228 ALPHA RD EXAMPLE SUBURB'],
-  ['FLEX','25/1228 ALPHA RD EXAMPLE SUBURB']]){
+  ['FLEX','25/1228 ALPHA RD EXAMPLE SUBURB'],
+  ['POCSAG1200','/ALPHA RD EXAMPLE SUBURB EXAMPLE CITY'],
+  ['POCSAG1200','/ALPHA RD EXAMPLE SUBURB'],
+  ['POCSAG1200','/ALPHA RD UNKNOWN SUBURB']]){
   const text='TEST ; Flat/Unit:'+address;
   const parsed=p.parseLocation(text,'nz',null,protocol);
   results.push(await p.geocodeAddress(parsed.candidates,'nz',text));
@@ -86,5 +90,8 @@ class UnitLookup(unittest.TestCase):
         self.assertIsNone(r[3])
         self.assertEqual(r[4]['provider'],'linz')
         self.assertIsNone(r[5])
+        self.assertEqual(r[6]['provider'],'linz_road_reference')
+        self.assertIsNone(r[7])
+        self.assertIsNone(r[8])
 
 if __name__=='__main__': unittest.main(verbosity=2)

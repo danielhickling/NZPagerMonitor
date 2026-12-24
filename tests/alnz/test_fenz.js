@@ -136,3 +136,19 @@ test('road reference flag is limited to clean FENZ street-only messages',()=>{
  assert.equal(p.parseLocation(message,'nz',null,'POCSAG1200').candidates?.alnzFenzContext,undefined);
  assert.equal(p.parseLocation(message,'nz',null,'FLEX').candidates.alnzFenzContext.allowRoadReference,true);
 });
+
+test('FENZ Line street names are recognised with or without a house number',()=>{
+ const roadOnly='(EXAM123) VEG EXAMPLE LINE TEST SUBURB TEST CITY. (XStr FIRST LINE/SECOND LINE) .TEST. #F4>12345';
+ const c=f.parseFenz(roadOnly);
+ assert.equal(c.incident,null); // damaged incident reference is not silently repaired
+ assert.deepEqual(c.roads,['EXAMPLE LINE TEST SUBURB TEST CITY']);
+ assert.equal(c.allowRoadReference,true);
+ assert.equal(c.intersection,undefined); // cross streets bound the named road
+ const numbered=f.parseFenz(roadOnly.replace('VEG EXAMPLE','VEG 42 EXAMPLE'));
+ assert.deepEqual(numbered.addresses,['42 EXAMPLE LINE TEST SUBURB TEST CITY']);
+ assert.equal(numbered.allowRoadReference,undefined);
+ const intersection=f.parseFenz(roadOnly.replace('EXAMPLE LINE TEST SUBURB','TEST SUBURB').replace('#F4>12345','#F1234567'));
+ assert.deepEqual(intersection.intersection.roads,['FIRST LINE','SECOND LINE']);
+ assert.equal(p.parseLocation(roadOnly,'nz',null,'POCSAG1200').candidates?.alnzFenzContext,undefined);
+ assert.equal(p.parseLocation(roadOnly,'nz',null,'FLEX').candidates.alnzFenzContext.allowRoadReference,true);
+});

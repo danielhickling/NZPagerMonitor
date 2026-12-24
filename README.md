@@ -16,7 +16,6 @@ GitHub fork inheriting the upstream Git history. It retains the original
 receiver, Node.js backend, React web interface and SQLite storage while
 adding NZ-specific decoding and address handling.
 
-Formerly called ALNZ PagerMonitor, the project is now **NZ Pager Monitor**.
 The canonical repository is [NZPagerMonitor](https://github.com/danielhickling/NZPagerMonitor).
 Historical release filenames and internal compatibility identifiers may still
 contain ALNZ; existing installations do not need to be renamed or rebuilt

@@ -1,392 +1,199 @@
-<div align="center">
+# ALNZ PagerMonitor
 
-# 📟 PagerMonitor
-
-**Real-time POCSAG & FLEX pager monitoring — from RF to your browser in seconds**
+Real-time POCSAG and FLEX pager reception, message history and geographic display
+adapted for authorised New Zealand paging networks.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](DOCKER.md)
-[![PWA](https://img.shields.io/badge/PWA-ready-5A0FC8?logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
+[![ALNZ build](https://img.shields.io/badge/ALNZ%20build-20261224--008-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-*Plug in an RTL-SDR dongle, set your frequency, and get a live dashboard of every pager message on the air.*
+**Current ALNZ release: 20261224-008** · Imported upstream application version: 2.5.0
 
-[**Quick Start**](#-quick-start) · [**Features**](#-features) · [**Screenshots**](#-screenshots) · [**Installation**](INSTALL.md) · [**Docker**](DOCKER.md)
+ALNZ PagerMonitor is an independently maintained customisation of
+[Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
+GitHub fork inheriting the upstream Git history. It retains the original
+receiver, Node.js backend, React web interface and SQLite storage while
+adding NZ-specific decoding and address handling.
 
-</div>
+[Fresh Raspberry Pi setup](docs/alnz/FRESH_INSTALL.md) ·
+[Upgrade Build 007 to 008](docs/alnz/UPGRADE_008.md) ·
+[ALNZ changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
+[Upstream feature reference](README_UPSTREAM.md)
 
----
+## What is different from upstream PagerMonitor?
 
-## ALNZ custom build 20261224-006
+The ALNZ refinements below are relative to the application's imported upstream
+snapshot, not a claim that every feature is absent from all newer upstream
+releases.
 
-- [Fresh Raspberry Pi setup](docs/alnz/FRESH_INSTALL.md)
-- [Upgrade an existing build 005 installation](docs/alnz/UPGRADE_006.md)
+| Area | ALNZ behaviour |
+| --- | --- |
+| **FLEX decoding** | Recognises multimon-ng `FLEX_NEXT` output and normalises it to the existing FLEX message model. Retains POCSAG 512, 1200 and 2400 support. |
+| **NZ offline geocoding** | Uses local Land Information New Zealand (LINZ) address and road-section indexes for NZ server-side forward geocoding. No Nominatim, HERE or AI service is required for this lookup path. |
+| **FENZ dispatch formats** | Extracts address candidates from structured NZ Fire and Emergency messages; handles event codes, appliance lists, street abbreviations, cross streets and supported embedded coordinates. |
+| **POCSAG dispatch formats** | Separately parses NZ `Flat/Unit:` fields, ordinary addresses, road junctions, omitted street suffixes and unit/property references. |
+| **Intersection lookup** | Validates intersections against LINZ road geometry, not just street name similarity. Rejects conflicting junctions. |
+| **Location accuracy** | Identifies street reference and main-property fallback pins as approximate; prevents an approximate result replacing a verified pin. |
+| **Feed and map filters** | Separates FLEX and POCSAG (including baud-specific filters), allows marker expiry and latest-per-RIC or incident-reference grouping, and preserves a frozen feed while paused. |
+| **CAPCODE input** | Corrected multi-code entry with commas, newlines and paste; preserves leading zeroes. |
+| **SQLite maintenance** | Repairs and maintains external-content FTS5 search indexes on message changes, deletion and archiving. Delete ALL live messages retains archives, aliases and configuration. |
+| **Deployment** | Numbered ALNZ releases, hash-guarded upgrades, database backups, staged frontend builds where needed, service health checks and synthetic regression tests. |
+
+The upstream serial-based multiple-SDR configuration, authenticated web
+interface, aliases, groups, message highlighting, filtering, WebSocket
+feed, archive and optional remote receiver client are retained.
+
+## New Zealand location handling
+
+Set the geocoding country to **nz** in Admin → Site Settings.
+
+### FLEX / FENZ
+
+- Recognise common FENZ incident prefixes and road types, including GLD/GLADE
+  and LINE.
+- Separate numbered addresses, cross-street fields and supported embedded XY
+  coordinates from other incident information. Validate coordinates against
+  local road data rather than accepting damaged data blindly.
+- Resolve cross-street-only incidents to a unique verified road junction.
+- Where a clean street-only message omits the house number, use an exact,
+  unique No. 1 LINZ address or the lowest unique plain positive house
+  number on that road in the reported locality. Label the result as an
+  **approximate street reference**, not the incident address.
+- Refuse this fallback for unmatched explicit house numbers or ambiguous
+  locations.
+
+### POCSAG / ambulance-style addresses
+
+- Preserve original message text while interpreting the labelled
+  `Flat/Unit:` address separately from the medical or dispatch text.
+- Normalise common numbered-address formats and street abbreviations.
+- Resolve road pairs separated by `&` or `/` using local road geometry.
+- Check recognised suffixes when the second street type is omitted, only
+  in the stated locality and only for a unique verified intersection.
+- If an explicit road pair cannot be matched in the reported suburb, permit
+  a unique district-level junction within 500 metres of a named road
+  section associated with that locality. Do not combine this fallback
+  with suffix inference.
+- Look up an individual flat/unit first. If LINZ has no exact unit, allow
+  a unique main-property lookup in the same locality. For example, a
+  fictional `25 /100 EXAMPLE ROAD EXAMPLE SUBURB` can be mapped to the
+  main property at number 100 if the unit is missing. The original unit
+  number remains in the message.
+
+A missing or ambiguous result stays unmapped by the offline resolver.
+Approximate references are marked separately in the UI and are excluded
+from heat density and precise notification coordinates. New messages and
+manual Re-geocode use updated lookup rules; existing history is not
+automatically re-geocoded.
+
+## Typical receiver and software setup
+
+```text
+RTL-SDR receivers → rtl_fm → multimon-ng → Node.js / SQLite
+                                      └→ indexed LINZ geocoding
+                                                   ↓
+                                         WebSocket → web dashboard
+```
+
+The commissioned ALNZ example uses:
+
+| Component | Configuration |
+| --- | --- |
+| Hardware | Raspberry Pi 5 (8 GB), two RTL-SDR USB receivers |
+| Operating system | Debian 13 (trixie), arm64 |
+| Receiver frequencies | 157.925 MHz and 157.950 MHz |
+| Decoder | multimon-ng 1.3.1 with FLEX_NEXT available |
+| Demodulation | FM, 22,050 samples/s |
+| Runtime | Node.js 20, npm, Python 3, SQLite |
+| Frontend | React / Vite |
+| Service | systemd, running as a normal non-root service user |
+
+Configure each receiver by its own unique USB serial; dongle indexes can
+change after reconnecting. Use a suitable VHF antenna. Gain and PPM are
+site-specific settings to be tuned by decode quality. Do not enable
+both FLEX and FLEX_NEXT for the same stream.
+
+## Installation and updates
+
+### New Raspberry Pi
+
+Use the [ALNZ fresh-install guide](docs/alnz/FRESH_INSTALL.md). It covers
+dependencies, authorised source access, frontend compilation, private
+configuration, LINZ indexes, serial-based dual receivers and systemd.
+
+For NZ offline mapping, obtain the separately licensed LINZ **NZ Addresses**
+and **NZ Addresses: Road Sections** datasets as WGS84 (EPSG:4326) CSV ZIP
+exports. The included Python helpers build local SQLite indexes; the
+datasets and generated databases are not part of this repository.
+
+### Existing ALNZ installation
+
+Use the matching numbered upgrade package. For the current release, follow
+[Build 007 → 008](docs/alnz/UPGRADE_008.md). The installer verifies the source
+hashes, runs regression checks and builds the frontend in staging before
+stopping the service. It makes private backups, applies only the listed
+changes and checks health after restart.
+
+**Do not overwrite a running receiver with a source clone, run an upstream
+update script, or use the upstream web updater to deploy this fork.** Stop
+if a source hash or database check fails. GitHub is the development source
+of truth, not the live receiver's configuration or database backup.
+
+## Verification
+
+Run the ALNZ source and synthetic regression suite from a clean development
+checkout:
+
+```bash
+bash tests/alnz/run.sh
+```
+
+The checks cover parser scope, FLEX_NEXT, offline address and junction
+resolution, unit/property fallback, SQLite FTS5 maintenance, map accuracy
+and grouping, feed pause and CAPCODE entry. See
+[test results](docs/alnz/TEST_RESULTS.txt).
+
+Build 008 was successfully installed on the existing Raspberry Pi 5 after
+the regression suite and Vite build passed and the service health check
+succeeded. This confirms the controlled upgrade, not a fresh end-to-end
+installation, RF coverage guarantee or independently validated dispatch
+system.
+
+## Documentation
+
+- [Fresh installation](docs/alnz/FRESH_INSTALL.md)
 - [ALNZ change history](docs/alnz/CHANGELOG_ALNZ.md)
-
-## What is this?
-
-PagerMonitor turns a cheap RTL-SDR USB dongle (~€25) into a full pager monitoring station. It decodes POCSAG and FLEX transmissions in real time, stores them in a searchable database, and serves a polished web dashboard that works on any device — phone, tablet, desktop.
-
-Built for emergency services monitoring, amateur radio enthusiasts, and anyone curious about what's being paged in their area.
-
-```
-RTL-SDR dongle → rtl_fm → multimon-ng → Node.js → Browser (WebSocket)
-```
-
----
-
-## ✨ Features
-
-### 🔴 Live feed
-- **Real-time WebSocket feed** — messages appear instantly, no refresh
-- **Per-user NEW badge** — tracks what you've already seen, synced across all your devices
-- **Highlight rules** — regex or text patterns that colour-code matching messages
-- **Keyword alerts** — flash the browser and trigger notifications for urgent keywords
-- **Click to expand** — full details, raw data, timestamp on any message
-- **Filter by capcode, alias, or group** with one click
-- **Pagination + load more** — browse the full history, not just the last 200
-
-### 🚫 Message filtering
-Define exactly which messages the system processes. Filtered messages are **completely dropped** — not saved to the database, not shown in any view, and no notifications are sent.
-
-| Mode | Behaviour |
-|---|---|
-| **Accept all** | Default — every received message is processed normally |
-| **Ignore capcodes** | Blacklist — drop messages from specific capcodes, accept everything else |
-| **Only capcodes** | Whitelist — accept only the listed capcodes, drop everything else |
-| **Only groups** | Accept only messages whose alias belongs to one of the selected groups |
-| **Only aliased** | Accept only capcodes that have an alias defined; optionally restrict to specific ones |
-
-On top of any mode, **content filters** drop a message if its text matches a plain string or a regex pattern — useful for cutting out recurring noise regardless of capcode or alias. Regex patterns are validated at save time (length capped, catastrophic-backtracking shapes rejected) since they run on every incoming message.
-
-Configure under **Admin → Messages → Feed Filter**. Changes take effect immediately with no restart required.
-
-### 🗺️ Map view
-- Pins for messages with GPS coordinates extracted from message text
-- Three modes: **individual pins** · **clustered** · **heatmap**
-- Fly-to animation when clicking the map button on any message row
-- **Re-geocode** button on every message — retries address extraction and pins the result on the map
-- **Delete location** — remove a coordinate pin directly from the map popup
-- **Reset Map** button — clears all current pins from the map without reloading the page
-
-### 🌍 Geocoding (address → GPS)
-
-#### Geocoder backend
-Converts extracted addresses into GPS coordinates. Two backends are available:
-
-| Backend | Cost | Notes |
-|---|---|---|
-| **Nominatim** | Free / no key | Default — OpenStreetMap data; good global coverage |
-| **HERE** | Free 250k/month | Better house-number accuracy, especially for NZ, AU, and countries with sparse OSM data |
-
-Configure under **Admin → Site → AI Geocode → Geocoder backend**. For HERE, generate a free API key at [developer.here.com](https://developer.here.com) (no credit card required) and paste it in the UI, or set `HERE_API_KEY=…` in your `.env`.
-
-#### AI-assisted geocoding (optional)
-When enabled, the raw pager message text is sent to an AI model to extract the street, house number, and settlement **before** falling back to the built-in regex pipeline — useful for unusual or abbreviated address formats that regex misses.
-
-| Provider | Cost | Notes |
-|---|---|---|
-| **Groq** | Free tier (14 400 req/day) | Llama 3.1 8B Instant — fastest option; no local hardware needed |
-| **OpenAI** | Paid (GPT-4o-mini) | Most accurate; requires an API key |
-| **Ollama** | Free / local | Runs on the same Raspberry Pi; no internet required. Llama 3.2 1B fits in 2 GB RAM |
-
-Configure under **Admin → Site → AI Geocode**. API keys are stored server-side and never sent to the browser. Disabling AI falls back silently to the regex pipeline with no data loss.
-
-### 🔧 Message normalizations
-Define regex find-and-replace rules that are applied to every decoded message **before** it is stored or geocoded. Useful for stripping noise, fixing encoding artefacts, or standardising abbreviations across your feed. Includes a live preview so you can test a rule against sample text before saving.
-
-Configure under **Admin → Messages → Message Normalizations**.
-
-### 📋 Aliases & groups
-- Give capcodes friendly names: `1234567` → `Fire Station Alpha`
-- Organise aliases into **groups and subgroups** with colour coding
-- Per-alias and per-group row colours and notification sounds — new aliases can inherit their group's colour automatically
-- **CSV import/export** — manage hundreds of aliases in a spreadsheet
-
-### 📝 Message notes & annotations
-- Any user can add notes to any message
-- Notes can be **shared** (all users see it) or **private** (only you)
-- Note count badge on each message row
-- Admins can delete any note
-
-### 🔔 Notifications
-| Service | Features |
-|---|---|
-| **Browser push** | OS-level notification on any subscribed device, even with the app closed |
-| **Discord** | Rich embeds — alias, group, Google Maps link |
-| **Telegram** | MarkdownV2 formatted, inline Maps link |
-| **Gotify** | Self-hosted push, any priority |
-| **Pushover** | Native Maps URL button in the app |
-| **Email (SMTP)** | HTML formatted, Maps button, any SMTP provider |
-| **Webhooks** | HTTP POST to any endpoint, HMAC-SHA256 signed |
-
-**Per-user notification filters** — email and push each have independent filters per user (by group, alias, capcode, or keyword). The global filter on the Services page applies only to Discord, Telegram, Gotify, Pushover, and MQTT. Set preferences from the profile panel.
-
-### 📲 PWA — installable app
-Install PagerMonitor directly to your home screen on Android, iOS, or desktop. No app store needed.
-- Standalone window — no browser bar, feels like a native app
-- Background push notifications — alerted even when the phone is locked or the app is closed
-- Click the **bell icon** in the header to enable — automatically subscribes the device to push
-
-### 🏢 Multi-tenant organizations
-Run one PagerMonitor instance for several teams, each seeing only their own workspace.
-- Every organization has its own **groups, aliases, and feed filter** — everyone still shares the same underlying pager feed; organizations only control who sees what
-- **Invite links** — generate a link from the Users panel, new accounts created via it land straight in that org and see its existing groups/aliases/feed filter immediately
-- **Platform admin** — a super-admin flag, separate from the per-org `admin` role, that can see and manage every organization on the instance and move users between them
-- A **Default Organization** is created automatically, so single-team setups work unchanged with zero extra configuration
-
-Configure under **Admin → Site → Organizations** (platform admins only).
-
-### 👥 Multi-user access
-| Role | Access |
-|---|---|
-| `admin` | Full access to their organization — settings, users, SDR control |
-| `editor` | Aliases, groups, highlights, keyword alerts |
-| `viewer` | Read-only feed, map, archive, search |
-
-- Password reset via email (time-limited link)
-- Session tokens with 7-day expiry
-
-### 📡 Multi-SDR support
-Run **multiple RTL-SDR dongles in parallel** — each on its own frequency, protocol, or gain setting. Status bar shows per-dongle health with individual indicators and hover tooltips. Distributed RPi clients can be assigned a **colour**, shown on their badge in the feed so messages are easy to trace back to their source dongle. Dongles can also be identified by hardware **serial number** instead of USB enumeration order, which stays stable across reboots and replugs.
-
-### 🎙️ Live voice channels
-Listen to a voice frequency (e.g. fire/EMS dispatch) live in the browser, on the same dongle that's decoding POCSAG — powered by [rtl_airband](https://github.com/rtl-airband/RTLSDR-Airband).
-- Low-latency PCM audio relayed over the same WebSocket connection used for the message feed — no separate media server or extra open port
-- **Live listener counts** per channel, with usernames shown on hover
-- **Auto-listen** — arm a channel to start playing automatically the instant it keys up
-- **Voice-only dongles** — dedicate a second/third dongle purely to voice channels, with no multimon-ng process spawned for it
-- **Discord voice relay** — stream any voice channel live into a Discord voice channel via a bot (separate from the Discord *message* notifications below)
-- Per-channel squelch and NFM de-emphasis (tau) tuning
-
-Configure under **Admin → SDR → Voice Channels** and **Admin → SDR → Discord Relay**. See [INSTALL.md](INSTALL.md#voice-channels-listen-live-alongside-pocsag) for hardware requirements (Pi 3/4 only) and setup.
-
-### 🗺️ Regional data overlays (Slovenia)
-Optional live map layers for Slovenia-based deployments, each independently toggleable and dormant (no API traffic) until enabled:
-
-| Layer | Source | Notes |
-|---|---|---|
-| **Aircraft tracking** | OpenSky Network | Tracks Slovenia's Fire Boss wildfire-response aircraft; optional API credentials raise the poll rate from 5 min to 1 min |
-| **Traffic** | NAP (national access point, b2b.nap.si) | DARS/DRSI traffic cameras, roadworks, live events, VMS signs — requires a free NAP B2B account |
-| **Weather stations** | ARSO | Full automatic station network, regional forecasts, CAP severe-weather warnings |
-| **Earthquakes** | ARSO seismology | Recent quakes near Slovenia |
-
-Enable/disable each under **Admin → Site → Optional Features**.
-
-### 🗄️ Archive & history
-- Auto-archive old messages to a separate `archive.db`
-- Full-text search across both live and archived messages
-- CSV export from the archive panel
-- Backup & restore as a single `.pmbackup` file
-
-### ⚙️ Admin panel
-
-| Group | Tabs |
-|---|---|
-| **SDR** | SDR Control (start/stop/restart) · Dead Air detection · Live log viewer · SDR Clients dashboard (per-client colour) · **Client Logs** (unified remote-client log viewer) · Client Key · **Voice Channels** · **Discord Relay** |
-| **Messages** | Database tools (purge, export) · Archive config · Statistics dashboard · Dedup · Highlight rules · Keyword alerts · **Feed Filter** (capcode/group/alias + content filters) · **Message Normalizations** |
-| **Notifications** | Services (Discord / Telegram / Gotify / Pushover / MQTT) · Webhooks · Email (SMTP) · User notification preferences |
-| **Aliases & Groups** | Group manager · Alias manager (with CSV import/export) |
-| **System** | System stats · **One-click update** · Backup & Restore · Audit log |
-| **Site** | Site settings · **Optional Features** (toggle Aircraft/Traffic/Weather map layers) · **AI Geocode** (Nominatim / HERE · Groq / OpenAI / Ollama) · Aircraft Tracking · Traffic Data (NAP) · User management · User Locations · **Organizations** (platform admins) |
-
----
-
-## 🚀 Quick start
-
-### Raspberry Pi (single device, 5 minutes)
-
-```bash
-# Prerequisites (multimon-ng latest is built from source automatically by install.sh)
-sudo apt update && sudo apt install -y rtl-sdr nodejs npm
-
-# Install
-git clone https://github.com/dj3ky/pagermonitor.git ~/pagermonitor
-cd ~/pagermonitor && bash install.sh
-
-# Configure frequency
-nano ~/pagermonitor/backend/.env
-# Set: RTL_FM_FREQ=173.250M
-
-# Start
-sudo systemctl start pagermonitor
-```
-
-Open `http://<pi-ip>:3000` · Login: **admin** / *see startup log for generated password* · Change password immediately.
-
-### Docker (any machine)
-
-```bash
-git clone https://github.com/dj3ky/pagermonitor.git
-cd pagermonitor
-make setup        # creates .env from template
-nano .env         # set your frequency
-make start        # builds and starts
-```
-
-### Distributed (RPi client → server)
-
-```bash
-# On the server (no dongle needed)
-make start-server
-# Open admin panel → SDR Client Key → generate key
-
-# On the Raspberry Pi
-cp client/.env.example client/.env
-nano client/.env   # set SERVER_URL, CLIENT_KEY, RTL_FM_FREQ
-make start-client
-```
-
----
-
-## 🛠️ Hardware
-
-| Item | Notes |
-|---|---|
-| RTL-SDR dongle | RTL2832U chipset, ~€25. RTL-SDR Blog V3/V4 recommended |
-| Antenna | Dipole or discone for best reception |
-| Raspberry Pi | Pi 4 (2GB+) for single-device. Pi 3B+ or Zero 2W for client-only |
-
-**No RTL-SDR dongle?** You can still run PagerMonitor in server mode (`DISABLE_SDR=true`) and forward messages from a remote Pi client.
-
----
-
-## 📐 Architecture
-
-```
-┌─────────────────── Single device ────────────────────────┐
-│                                                           │
-│   RTL-SDR dongle                                          │
-│        │                                                  │
-│   rtl_fm (frequency tuner)                               │
-│        │  raw PCM audio                                   │
-│   multimon-ng (POCSAG/FLEX decoder)                      │
-│        │  decoded text                                    │
-│   Node.js server ──── SQLite database                    │
-│        │                                                  │
-│   React frontend ◄──── WebSocket                         │
-└───────────────────────────────────────────────────────────┘
-
-┌── Distributed ────────────────────────────────────────────┐
-│                                                           │
-│  Raspberry Pi          Server (VM / NAS / PC)             │
-│  ┌──────────────┐      ┌──────────────────────────┐      │
-│  │ rtl_fm       │      │ Node.js + SQLite          │      │
-│  │ multimon-ng  │─────►│ React web UI              │      │
-│  │ pm-client    │ HTTP │ Admin panel               │      │
-│  └──────────────┘ POST │ Notifications             │      │
-│                        └──────────────────────────┘      │
-│                               ▲ browsers                  │
-└───────────────────────────────────────────────────────────┘
-```
-
-Multiple RPi clients can connect to the same server.
-
----
-
-## 📦 Tech stack
-
-| Layer | Technology |
-|---|---|
-| SDR | rtl_fm + multimon-ng |
-| Backend | Node.js 20, Express, better-sqlite3, ws |
-| Database | SQLite with FTS5 full-text search |
-| Frontend | React 18, Vite, Leaflet (maps) |
-| Auth | bcrypt, Bearer token sessions |
-| Notifications | node-fetch, nodemailer, web-push (VAPID) |
-| AI geocoding | Groq API · OpenAI API · Ollama (local) — all optional |
-| Process | systemd (native) or Docker Compose |
-
-No external services required by default. Everything runs locally. AI geocoding is optional — enable it for better address extraction without any impact on the core pipeline.
-
----
-
-## 🔄 Updating
-
-Check [CHANGELOG.md](CHANGELOG.md) first to see what changed.
-
-### Native (systemd) — one command
-
-```bash
-cd ~/pagermonitor
-bash update.sh
-```
-
-This pulls the latest code, upgrades system packages, upgrades multimon-ng if a newer version is available, rebuilds the frontend, and restarts the service automatically.
-
-**Or use the admin panel** — Admin → System → Update shows the current vs latest commit and has an **Update Now** button that streams live progress and reloads the page when done.
-
-> The RPi client has no web UI — update it via SSH: `cd ~/pagermonitor && bash update.sh`
-
-### Docker
-
-```bash
-cd ~/pagermonitor
-git pull
-make update        # pulls, rebuilds, restarts in one command
-```
-
-### Check your current version
-
-Admin → System → Update shows the current and latest GitHub commit. Or:
-```bash
-curl -s http://localhost:3000/health | grep version
-```
-
-> **After major version bumps** (e.g. `2.x → 3.0`) always read the CHANGELOG — there may be a manual migration step. Minor and patch versions are always safe to update without any extra steps.
-
----
-
-## ⚡ API & monitoring
-
-```bash
-# Health check — use with Uptime Kuma, Zabbix, etc.
-curl http://localhost:3000/health
-
-# Response
-{
-  "ok": true,
-  "status": "healthy",
-  "uptime": { "human": "2d 4h 13m" },
-  "database": { "messages": 4821, "today": 47 },
-  "sdr": { "running": true }
-}
-```
-
-Full REST API + WebSocket documented in [INSTALL.md](INSTALL.md#api-reference).
-
----
-
-## 🗂️ Documentation
-
-| Document | Contents |
-|---|---|
-| [INSTALL.md](INSTALL.md) | Full installation guide, configuration reference, API docs, troubleshooting |
-| [DOCKER.md](DOCKER.md) | Docker setup, profiles, Makefile commands, environment variables |
-| [CHANGELOG.md](CHANGELOG.md) | Version history — what changed in each release |
-| [client/.env.example](client/.env.example) | RPi client configuration with multi-dongle examples |
-| [.env.example](.env.example) | Server configuration — all variables documented |
-
----
-
-## 📝 License
-
-MIT — free to use, modify, and distribute.
-
----
-
-<div align="center">
-
-Built for the amateur radio and emergency services monitoring community.
-
-If this project is useful to you, consider giving it a ⭐
-
----
-
-*Made with ❤️ in Slovenia · RTL-SDR + Node.js + React*
-
-**[⬆ Back to top](#-pagermonitor)**
-
-</div>
+- [Upgrade 004](docs/alnz/UPGRADE_004.md) · [005](docs/alnz/UPGRADE_005.md) · [006](docs/alnz/UPGRADE_006.md) · [007](docs/alnz/UPGRADE_007.md) · [008](docs/alnz/UPGRADE_008.md)
+- [Source provenance and Git workflow](README_ALNZ.md)
+- [Imported upstream feature reference](README_UPSTREAM.md)
+- [Original upstream changelog](CHANGELOG.md)
+
+The upstream installation and Docker documents are retained as reference.
+ALNZ-specific changes are commissioned on the native Raspberry Pi/systemd
+deployment; the upstream container and remote-client workflows have not
+been separately revalidated for this release.
+
+## Privacy and intended use
+
+Only receive, process and retain traffic within your authorisation. Restrict
+the web interface and database to authorised users and keep raw messages,
+addresses, aliases, credentials, environment files and receiver-specific
+configuration out of Git. NZ backend lookup uses local indexes, but map
+tiles, notifications and other optional application features may still
+require network access.
+
+PagerMonitor is a monitoring and analysis tool, not a certified emergency
+dispatch or life-safety system. Approximate points are references, not
+verified incident locations.
+
+## Attribution and licence
+
+Based on [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), MIT;
+original copyright and [LICENSE](LICENSE) retained. ALNZ-specific development
+is maintained in this repository.
+
+Address and road-section data: **Toitū Te Whenua Land Information New Zealand
+(LINZ)**, NZ Addresses and NZ Addresses: Road Sections, CC BY 4.0. Dataset
+attribution is retained in the local indexes; obtain the original data
+separately from the LINZ Data Service.

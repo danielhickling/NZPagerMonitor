@@ -54,15 +54,12 @@ a known validated intersection. A successful result has provider
 linz_road_intersection. Source-level tests including real synthetic geometry
 passed; the live frontend build and deployment are checked by the installer.
 
-## Private Git repository
+## Source control
 
-Import the bundle into your clean private clone, then fast-forward main and
-push the new tag. Never commit private message data or credentials.
-
-```bash
-git fetch /path/to/ALNZ_PagerMonitor_20261224-006.bundle main:refs/remotes/alnz-release/main --tags
-git switch main
-git merge --ff-only refs/remotes/alnz-release/main
-git push origin main
-git push origin ALNZ_PagerMonitor_20261224-006
-```
+This is a historical, numbered installer for the matching ALNZ runtime.
+The private GitHub main branch contains the published ALNZ changes with
+verified source trees. Original release bundles retain their original
+commit IDs; do not force-push or merge the old bundle over GitHub main.
+See [ALNZ Git workflow](../../README_ALNZ.md) for current development
+instructions. The installer does not replace the running checkout's Git
+history or publish any private runtime data.

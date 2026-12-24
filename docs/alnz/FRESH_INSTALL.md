@@ -3,7 +3,7 @@
 Release: ALNZ_PagerMonitor_20261224-008. Upstream application: 2.5.0.
 Target: a **new** Raspberry Pi (Debian 13 arm64 / Pi 5), configured separately
 from the working receiver. Commands are a manual installation guide, not a
-verified end-to-end installer. Only source-level regression checks have run.
+verified end-to-end installer. The Build 008 controlled upgrade, regression checks and frontend compilation passed on the existing Pi; a new installation has not been independently commissioned.
 
 Do not copy over an existing working installation, run the upstream update
 scripts, delete your database, or use this as a live upgrade. Retain access to
@@ -35,7 +35,21 @@ binaries. The package installation needs access to the Debian repositories;
 the following npm build also needs registry access. Check the npm output
 for engine/dependency errors; the lockfiles are retained from the source export.
 
-## 2. Copy the release source
+## 2. Obtain the release source
+
+For a new development or fresh installation checkout, the private GitHub
+repository is the canonical source. If your Git client has authorised access,
+clone into a new directory:
+
+```bash
+cd ~
+git clone https://github.com/danielhickling/ALNZPagerMonitor.git pagermonitor
+cd ~/pagermonitor
+bash tests/alnz/run.sh
+```
+
+Check the checked-out release against this guide. Alternatively, use the
+matching numbered bundle as described below. Choose only one method.
 
 Extract the release ZIP on your Windows computer. Copy its .bundle file to
 the new Pi (for example use SCP with the Pi's actual username and IP).
@@ -64,8 +78,7 @@ npm run build
 test -f dist/index.html
 ```
 
-Stop if any command fails. A real frontend build and backend dependency
-installation have not been verified in the development environment.
+Stop if any command fails. The Build 008 frontend build succeeded during the live upgrade on the existing Pi; a fresh dependency installation has not been independently verified.
 Do not run npm with sudo. Build the frontend before starting the server.
 
 ## 4. Set up offline New Zealand address data
@@ -231,4 +244,4 @@ SQLite databases using SQLite's .backup command or an application backup,
 and any local alias/receiver settings. Retain the separately imported LINZ
 indexes or their original archives. Test restoration on a separate machine.
 Neither source Git nor this distribution is a substitute for live backups.
-For a matching build 005 installation, see [the Build 006 upgrade guide](UPGRADE_006.md).
+For a matching Build 007 installation, see [the Build 008 upgrade guide](UPGRADE_008.md). For older builds, use the matching staged upgrade sequence in the [ALNZ changelog](CHANGELOG_ALNZ.md).

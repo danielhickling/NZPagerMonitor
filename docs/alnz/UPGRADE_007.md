@@ -50,16 +50,12 @@ Providers: linz_road_intersection, linz_road_intersection_suffix,
 linz_road_intersection_district. A null result means the junction could not
 be verified under these rules.
 
-## Private Git
+## Source control
 
-From the clean private clone, fetch the bundle, fast-forward and push:
-
-```bash
-git fetch /path/to/ALNZ_PagerMonitor_20261224-007.bundle main:refs/remotes/alnz-release/main --tags
-git switch main
-git merge --ff-only refs/remotes/alnz-release/main
-git push origin main
-git push origin ALNZ_PagerMonitor_20261224-007
-```
-
-Keep live message data and settings out of Git.
+This is a historical, numbered installer for the matching ALNZ runtime.
+The private GitHub main branch contains the published ALNZ changes with
+verified source trees. Original release bundles retain their original
+commit IDs; do not force-push or merge the old bundle over GitHub main.
+See [ALNZ Git workflow](../../README_ALNZ.md) for current development
+instructions. The installer does not replace the running checkout's Git
+history or publish any private runtime data.

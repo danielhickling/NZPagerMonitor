@@ -56,16 +56,12 @@ the result locally, not externally. No full live Pi installation was performed
 by the developer; source-level tests passed and the installer validates the
 frontend build on the target machine before stopping PagerMonitor.
 
-## Git
+## Source control
 
-In a clean existing private clone, fetch the included bundle and fast-forward
-main before pushing to the private origin. Do not commit live databases,
-secrets or received messages.
-
-```bash
-git fetch /path/to/ALNZ_PagerMonitor_20261224-005.bundle main:refs/remotes/alnz-release/main --tags
-git switch main
-git merge --ff-only refs/remotes/alnz-release/main
-git push origin main
-git push origin ALNZ_PagerMonitor_20261224-005
-```
+This is a historical, numbered installer for the matching ALNZ runtime.
+The private GitHub main branch contains the published ALNZ changes with
+verified source trees. Original release bundles retain their original
+commit IDs; do not force-push or merge the old bundle over GitHub main.
+See [ALNZ Git workflow](../../README_ALNZ.md) for current development
+instructions. The installer does not replace the running checkout's Git
+history or publish any private runtime data.

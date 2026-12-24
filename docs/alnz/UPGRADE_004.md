@@ -62,16 +62,11 @@ A physical disk/database corruption is a different issue; do not force deletion
 if the upgraded service reports an error. Keep the installer backup.
 
 ## Source control
-The bundle contains main and the historical ALNZ tags. In your existing private
-Git clone, import the bundle and fast-forward main to the new tag, after ensuring
-your working tree is clean. Do not push local runtime data or credentials.
 
-```bash
-git fetch /path/to/ALNZ_PagerMonitor_20261223-004.bundle main:refs/remotes/alnz-release/main --tags
-git switch main
-git merge --ff-only refs/remotes/alnz-release/main
-git push origin main
-git push origin ALNZ_PagerMonitor_20261223-004
-```
-
-The installer intentionally does not change the live checkout's Git history.
+This is a historical, numbered installer for the matching ALNZ runtime.
+The private GitHub main branch contains the published ALNZ changes with
+verified source trees. Original release bundles retain their original
+commit IDs; do not force-push or merge the old bundle over GitHub main.
+See [ALNZ Git workflow](../../README_ALNZ.md) for current development
+instructions. The installer does not replace the running checkout's Git
+history or publish any private runtime data.

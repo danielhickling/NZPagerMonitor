@@ -47,16 +47,12 @@ linz_unit_reference. The latter is approximate and must not be used as an
 exact dispatch location. The production data and live Pi are not included
 in the synthetic tests.
 
-## Private Git
+## Source control
 
-From the clean private clone, fetch the included bundle, fast-forward and push:
-
-```bash
-git fetch /path/to/ALNZ_PagerMonitor_20261224-008.bundle main:refs/remotes/alnz-release/main --tags
-git switch main
-git merge --ff-only refs/remotes/alnz-release/main
-git push origin main
-git push origin ALNZ_PagerMonitor_20261224-008
-```
-
-Keep private logs, data and credentials out of Git.
+This is a historical, numbered installer for the matching ALNZ runtime.
+The private GitHub main branch contains the published ALNZ changes with
+verified source trees. Original release bundles retain their original
+commit IDs; do not force-push or merge the old bundle over GitHub main.
+See [ALNZ Git workflow](../../README_ALNZ.md) for current development
+instructions. The installer does not replace the running checkout's Git
+history or publish any private runtime data.

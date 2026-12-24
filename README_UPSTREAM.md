@@ -1,4 +1,4 @@
-> **Upstream reference only.** This document preserves the feature and setup documentation from the imported PagerMonitor source. Its installation and update commands target the upstream project, not the ALNZ receiver. See [the ALNZ README](README.md) for supported setup and upgrades. External provider limits, availability and other upstream claims have not been reverified.
+> **Upstream reference only.** This document preserves the feature and setup documentation from the imported PagerMonitor source. Its installation and update commands target the upstream project, not the NZ Pager Monitor receiver. See [the NZ Pager Monitor README](README.md) for supported setup and upgrades. External provider limits, availability and other upstream claims have not been reverified.
 
 <div align="center">
 

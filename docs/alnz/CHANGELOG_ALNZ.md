@@ -1,4 +1,7 @@
-# ALNZ changes
+# NZ Pager Monitor — change history
+
+The project display name is NZ Pager Monitor. Historical ALNZ build filenames
+and identifiers remain unchanged.
 
 ## 20261224-008
 - NZ POCSAG Flat/Unit addresses support a unique main property reference when the exact unit is absent from LINZ. Exact units have priority; ambiguous or missing properties remain unmapped. No changes to the LINZ schema or FENZ geocoding.

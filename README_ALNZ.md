@@ -1,12 +1,12 @@
-# ALNZ source provenance and Git workflow
+# NZ Pager Monitor — source provenance and Git workflow
 
 For the current release, features and installation links, see the
-[main ALNZ README](README.md). See the [ALNZ changelog](docs/alnz/CHANGELOG_ALNZ.md)
+[main project README](README.md). See the [release changelog](docs/alnz/CHANGELOG_ALNZ.md)
 for the individual numbered revisions.
 
 ## Imported source
 
-ALNZ PagerMonitor began as an operator-supplied custom source snapshot
+NZ Pager Monitor (originally ALNZ PagerMonitor) began as an operator-supplied custom source snapshot
 from 23 December 2026. The upstream project is
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), MIT.
 The imported backend, frontend and SDR client declare application version 2.5.0.
@@ -26,7 +26,9 @@ SQLite FTS5 maintenance and controlled upgrades.
 
 The private GitHub repository
 [danielhickling/ALNZPagerMonitor](https://github.com/danielhickling/ALNZPagerMonitor)
-is now the canonical development source. Builds 004 through 008 were
+is now the canonical development source. The repository slug and historical
+release filenames retain ALNZ for compatibility, but the project display name
+is NZ Pager Monitor. Builds 004 through 008 were
 published as fast-forward commits with verified tree hashes. GitHub assigned
 new commit IDs, so the original distributed bundle commit IDs and local
 release tags do not necessarily match the remote commits.

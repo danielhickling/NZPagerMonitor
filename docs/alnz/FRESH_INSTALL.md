@@ -1,4 +1,4 @@
-# ALNZ PagerMonitor — fresh installation (development instructions)
+# NZ Pager Monitor — fresh installation (development instructions)
 
 Release: ALNZ_PagerMonitor_20261224-008. Upstream application: 2.5.0.
 Target: a **new** Raspberry Pi (Debian 13 arm64 / Pi 5), configured separately
@@ -138,7 +138,8 @@ node src/index.js
 ```
 Open http://<new-pi-ip>:3000 on your trusted LAN, log in with the initial
 admin credentials shown locally in the console, and change the password.
-Set Admin → Site Settings → Geocoding country code to nz and save.
+Set Admin → Site Settings → Site name to NZ Pager Monitor. Save the name.
+Set the Geocoding country code to nz and save.
 Use the server-default timezone (Pacific/Auckland was set above) and the
 browser-default date/time locale, since this imported UI does not offer
 explicit NZ entries. Keep the browser/OS locale appropriate for NZ. Press
@@ -198,7 +199,7 @@ if systemctl cat pagermonitor.service >/dev/null 2>&1; then
 else
   cat > /tmp/alnz-pagermonitor.service <<SERVICE
 [Unit]
-Description=ALNZ PagerMonitor
+Description=NZ Pager Monitor
 After=network.target
 Wants=network.target
 
@@ -244,4 +245,4 @@ SQLite databases using SQLite's .backup command or an application backup,
 and any local alias/receiver settings. Retain the separately imported LINZ
 indexes or their original archives. Test restoration on a separate machine.
 Neither source Git nor this distribution is a substitute for live backups.
-For a matching Build 007 installation, see [the Build 008 upgrade guide](UPGRADE_008.md). For older builds, use the matching staged upgrade sequence in the [ALNZ changelog](CHANGELOG_ALNZ.md).
+For a matching Build 007 installation, see [the Build 008 upgrade guide](UPGRADE_008.md). For older builds, use the matching staged upgrade sequence in the [release changelog](CHANGELOG_ALNZ.md).

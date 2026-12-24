@@ -1,4 +1,4 @@
-# ALNZ Build 007 — POCSAG junction improvements
+# NZ Pager Monitor Build 007 — POCSAG junction improvements
 
 For matching Build 006 runtime files only. Use the normal service user.
 
@@ -56,6 +56,6 @@ This is a historical, numbered installer for the matching ALNZ runtime.
 The private GitHub main branch contains the published ALNZ changes with
 verified source trees. Original release bundles retain their original
 commit IDs; do not force-push or merge the old bundle over GitHub main.
-See [ALNZ Git workflow](../../README_ALNZ.md) for current development
+See [NZ Pager Monitor Git workflow](../../README_ALNZ.md) for current development
 instructions. The installer does not replace the running checkout's Git
 history or publish any private runtime data.

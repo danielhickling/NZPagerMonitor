@@ -1,4 +1,4 @@
-# ALNZ PagerMonitor
+# NZ Pager Monitor
 
 Real-time POCSAG and FLEX pager reception, message history and geographic display
 adapted for authorised New Zealand paging networks.
@@ -6,28 +6,33 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![ALNZ build](https://img.shields.io/badge/ALNZ%20build-20261224--008-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261224--008-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current ALNZ release: 20261224-008** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261224-008** · Imported upstream application version: 2.5.0
 
-ALNZ PagerMonitor is an independently maintained customisation of
+NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
 GitHub fork inheriting the upstream Git history. It retains the original
 receiver, Node.js backend, React web interface and SQLite storage while
 adding NZ-specific decoding and address handling.
 
+Formerly called ALNZ PagerMonitor, the project is now **NZ Pager Monitor**.
+Historical release filenames, the repository slug and internal compatibility
+identifiers may still contain ALNZ; existing installations do not need to be
+renamed or rebuilt to use the new display name.
+
 [Fresh Raspberry Pi setup](docs/alnz/FRESH_INSTALL.md) ·
 [Upgrade Build 007 to 008](docs/alnz/UPGRADE_008.md) ·
-[ALNZ changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
+[release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
 
 ## What is different from upstream PagerMonitor?
 
-The ALNZ refinements below are relative to the application's imported upstream
+The NZ Pager Monitor refinements below are relative to the application's imported upstream
 snapshot, not a claim that every feature is absent from all newer upstream
 releases.
 
-| Area | ALNZ behaviour |
+| Area | NZ Pager Monitor behaviour |
 | --- | --- |
 | **FLEX decoding** | Recognises multimon-ng `FLEX_NEXT` output and normalises it to the existing FLEX message model. Retains POCSAG 512, 1200 and 2400 support. |
 | **NZ offline geocoding** | Uses local Land Information New Zealand (LINZ) address and road-section indexes for NZ server-side forward geocoding. No Nominatim, HERE or AI service is required for this lookup path. |
@@ -38,7 +43,7 @@ releases.
 | **Feed and map filters** | Separates FLEX and POCSAG (including baud-specific filters), allows marker expiry and latest-per-RIC or incident-reference grouping, and preserves a frozen feed while paused. |
 | **CAPCODE input** | Corrected multi-code entry with commas, newlines and paste; preserves leading zeroes. |
 | **SQLite maintenance** | Repairs and maintains external-content FTS5 search indexes on message changes, deletion and archiving. Delete ALL live messages retains archives, aliases and configuration. |
-| **Deployment** | Numbered ALNZ releases, hash-guarded upgrades, database backups, staged frontend builds where needed, service health checks and synthetic regression tests. |
+| **Deployment** | Numbered NZ Pager Monitor releases, hash-guarded upgrades, database backups, staged frontend builds where needed, service health checks and synthetic regression tests. |
 
 The upstream serial-based multiple-SDR configuration, authenticated web
 interface, aliases, groups, message highlighting, filtering, WebSocket
@@ -47,6 +52,9 @@ feed, archive and optional remote receiver client are retained.
 ## New Zealand location handling
 
 Set the geocoding country to **nz** in Admin → Site Settings.
+For the header and browser tab, set **Site name** to **NZ Pager Monitor**
+and save the site settings. This is a configurable display name, so no
+service restart or database migration is needed.
 
 ### FLEX / FENZ
 
@@ -96,7 +104,7 @@ RTL-SDR receivers → rtl_fm → multimon-ng → Node.js / SQLite
                                          WebSocket → web dashboard
 ```
 
-The commissioned ALNZ example uses:
+The commissioned NZ receiver example uses:
 
 | Component | Configuration |
 | --- | --- |
@@ -118,7 +126,7 @@ both FLEX and FLEX_NEXT for the same stream.
 
 ### New Raspberry Pi
 
-Use the [ALNZ fresh-install guide](docs/alnz/FRESH_INSTALL.md). It covers
+Use the [fresh-install guide](docs/alnz/FRESH_INSTALL.md). It covers
 dependencies, authorised source access, frontend compilation, private
 configuration, LINZ indexes, serial-based dual receivers and systemd.
 
@@ -127,7 +135,7 @@ and **NZ Addresses: Road Sections** datasets as WGS84 (EPSG:4326) CSV ZIP
 exports. The included Python helpers build local SQLite indexes; the
 datasets and generated databases are not part of this repository.
 
-### Existing ALNZ installation
+### Existing NZ Pager Monitor installation
 
 Use the matching numbered upgrade package. For the current release, follow
 [Build 007 → 008](docs/alnz/UPGRADE_008.md). The installer verifies the source
@@ -142,7 +150,7 @@ of truth, not the live receiver's configuration or database backup.
 
 ## Verification
 
-Run the ALNZ source and synthetic regression suite from a clean development
+Run the NZ Pager Monitor source and synthetic regression suite from a clean development
 checkout:
 
 ```bash
@@ -163,14 +171,14 @@ system.
 ## Documentation
 
 - [Fresh installation](docs/alnz/FRESH_INSTALL.md)
-- [ALNZ change history](docs/alnz/CHANGELOG_ALNZ.md)
+- [NZ Pager Monitor change history](docs/alnz/CHANGELOG_ALNZ.md)
 - [Upgrade 004](docs/alnz/UPGRADE_004.md) · [005](docs/alnz/UPGRADE_005.md) · [006](docs/alnz/UPGRADE_006.md) · [007](docs/alnz/UPGRADE_007.md) · [008](docs/alnz/UPGRADE_008.md)
 - [Source provenance and Git workflow](README_ALNZ.md)
 - [Imported upstream feature reference](README_UPSTREAM.md)
 - [Original upstream changelog](CHANGELOG.md)
 
 The upstream installation and Docker documents are retained as reference.
-ALNZ-specific changes are commissioned on the native Raspberry Pi/systemd
+NZ-specific changes are commissioned on the native Raspberry Pi/systemd
 deployment; the upstream container and remote-client workflows have not
 been separately revalidated for this release.
 
@@ -190,7 +198,7 @@ verified incident locations.
 ## Attribution and licence
 
 Based on [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), MIT;
-original copyright and [LICENSE](LICENSE) retained. ALNZ-specific development
+original copyright and [LICENSE](LICENSE) retained. NZ Pager Monitor development
 is maintained in this repository.
 
 Address and road-section data: **Toitū Te Whenua Land Information New Zealand

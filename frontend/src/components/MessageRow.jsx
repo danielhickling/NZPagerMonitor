@@ -191,7 +191,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
           </div>
           {showMapButton && hasLocation && (
             <span onClick={e => { e.stopPropagation(); onMapClick?.(msg); }}
-              title={msg.location_approximate ? 'Approximate street reference (No. 1)' : t('messageRow.showOnMap')}
+              title={msg.location_approximate ? 'Approximate street reference' : t('messageRow.showOnMap')}
               style={{ flexShrink:0, cursor:'pointer', color:msg.location_approximate ? 'var(--accent-amber)' : 'var(--accent-blue)', lineHeight:1,
                 padding:'0.1rem', borderRadius:'0.2rem', transition:'background 0.1s' }}
               onMouseEnter={e => e.currentTarget.style.background='color-mix(in srgb,var(--accent-blue) 12%,transparent)'}
@@ -245,7 +245,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
             <span style={{ flex:1 }} />
             {showMapButton && hasLocation && (
               <span onClick={e => { e.stopPropagation(); onMapClick?.(msg); }}
-                title={msg.location_approximate ? 'Approximate street reference (No. 1)' : t('messageRow.showOnMap')}
+                title={msg.location_approximate ? 'Approximate street reference' : t('messageRow.showOnMap')}
                 style={{ cursor:'pointer', color:msg.location_approximate ? 'var(--accent-amber)' : 'var(--accent-blue)', lineHeight:1, padding:'0.1rem' }}>
                 <MapPin size={12}/>{msg.location_approximate ? '?' : ''}
               </span>
@@ -305,7 +305,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
               {msg.parent_group_name && <Field label={t('messageRow.field.parentGroup')} v={msg.parent_group_name} />}
               {clientLabel && <Field label={t('messageRow.field.source')} v={clientLabel} mono={!msg.client_name} />}
               {(geoResult || (msg.lat && msg.lng)) && (
-                <Field label={(geoResult ? geoResult.location_approximate : msg.location_approximate) ? 'Approximate street reference (No. 1)' : t('messageRow.field.location')} mono
+                <Field label={(geoResult ? geoResult.location_approximate : msg.location_approximate) ? 'Approximate street reference' : t('messageRow.field.location')} mono
                   v={geoResult
                     ? `${geoResult.lat.toFixed(5)}, ${geoResult.lng.toFixed(5)}`
                     : `${msg.lat.toFixed(5)}, ${msg.lng.toFixed(5)}`} />
@@ -401,7 +401,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
                 </div>
                 {geoResult && (
                   <div style={{ fontSize:'0.68rem', fontFamily:'monospace', color:'var(--accent-green,#4ade80)' }}>
-                    {geoResult.location_approximate ? 'Approximate street reference (No. 1) — ' : ''}{geoResult.lat.toFixed(5)}, {geoResult.lng.toFixed(5)}
+                    {geoResult.location_approximate ? 'Approximate street reference — ' : ''}{geoResult.lat.toFixed(5)}, {geoResult.lng.toFixed(5)}
                     {geoResult.query && <span style={{ color:'var(--text-3)', marginLeft:'0.5rem' }}>— {geoResult.query}</span>}
                   </div>
                 )}

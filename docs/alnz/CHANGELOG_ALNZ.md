@@ -1,7 +1,10 @@
 # ALNZ changes
 
-## Unreleased (after 20261223-004)
-- Recognise the NZ road suffix LINE in the FENZ parser, including numbered addresses, street-only references and complete cross-street pairs. Existing LINZ indexes already support the exact road name; no index rebuild. The correction does not infer a damaged incident ID.
+## 20261224-005
+- Recognise the NZ road suffix LINE in the FENZ parser, including numbered addresses, street-only references and complete cross-street pairs. The correction does not infer a damaged incident ID.
+- If No. 1 is absent, use the lowest unique plain positive house number on the exact road in one matching locality. Refuse multiple road/locality groups, duplicate lowest numbers and units/ranges as reference candidates. Store the same approximate-location flag and use location-neutral labels. No numbered-address or POCSAG fallback changes.
+- Add a secondary road-name index to existing and newly built LINZ indexes for efficient exact-name lookup; no address rows are edited or removed.
+- Guarded 004-to-005 upgrade with staged frontend build, message DB backups and service health check.
 
 ## 20261223-004
 - Clean NZ FLEX FENZ street-only dispatches can receive an exact LINZ No. 1 street reference. It is explicitly approximate, not an incident address. No fallback for unmatched explicit numbers, intersections or coordinate-bearing messages. POCSAG address extraction is unchanged.

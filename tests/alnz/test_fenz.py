@@ -51,7 +51,6 @@ class TestFenz(unittest.TestCase):
             for patch in [
                 {'allowRoadReference':False},
                 {'addresses':['42 EXAMPLE RD SUBURB CITY']},
-                {'roads':['OTHER RD SUBURB CITY']},
                 {'roads':['EXAMPLE RD WRONG CITY']},
                 {'nonIncident':True},
                 {'xy':[123,456]},
@@ -59,6 +58,39 @@ class TestFenz(unittest.TestCase):
             with sqlite3.connect(db) as con:
                 con.execute('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',(3,'1','EXAMPLE ROAD','1 Example Road, Suburb, City','','Suburb','City','District',-36.6,174.6))
             self.assertIsNone(resolve(db,context))
+
+    def test_lowest_street_reference_within_locality(self):
+        with tempfile.TemporaryDirectory() as td:
+            db=pathlib.Path(td)/'fixture.db'
+            with sqlite3.connect(db) as con:
+                con.executescript('CREATE TABLE addresses(address_id INTEGER PRIMARY KEY,number_key TEXT,road_key TEXT,full_address TEXT,unit TEXT,suburb TEXT,city TEXT,district TEXT,latitude REAL,longitude REAL); CREATE INDEX ix_address ON addresses(number_key,road_key); CREATE INDEX ix_road ON addresses(road_key);')
+                rows=[
+                    (1,'247','EXAMPLE LINE','247 Example Line, Locality','','Locality','Locality','District',-36.5,174.5),
+                    (2,'250','EXAMPLE LINE','250 Example Line, Locality','','Locality','Locality','District',-36.51,174.51),
+                    (3,'1','EXAMPLE LINE','1 Example Line, Elsewhere','','Elsewhere','City','District',-36.52,174.52),
+                    (4,'0','EXAMPLE LINE','0 Example Line, Locality','','Locality','Locality','District',-36.53,174.53),
+                    (5,'3A','EXAMPLE LINE','3A Example Line, Locality','','Locality','Locality','District',-36.54,174.54),
+                    (6,'1/2','EXAMPLE LINE','1/2 Example Line, Locality','1','Locality','Locality','District',-36.55,174.55),
+                    (7,'15','OTHER ROAD','15 Other Road, Locality','','Locality','Locality','District',-36.56,174.56),
+                    (8,'2','OTHER ROAD','2 Other Road, Locality','','Locality','Locality','District',-36.57,174.57),
+                ]
+                con.executemany('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',rows)
+            context={'addresses':[],'roads':['EXAMPLE LINE LOCALITY DISTRICT'],'xy':None,'allowRoadReference':True}
+            result=resolve(db,context)
+            self.assertEqual(result['query'],'247 Example Line, Locality')
+            self.assertEqual(result['provider'],'linz_road_reference')
+            self.assertTrue(result['approximate'])
+            self.assertIsNone(resolve(db,{**context,'roads':['EXAMPLE LINE DISTRICT']}))
+            self.assertIsNone(resolve(db,{**context,'roads':['EXAMPLE LINE WRONG LOCALITY']}))
+            self.assertEqual(resolve(db,{**context,'roads':['OTHER RD LOCALITY DISTRICT']})['query'],'2 Other Road, Locality')
+            # Do not substitute an existing reference for a failed explicit address.
+            self.assertIsNone(resolve(db,{**context,'addresses':['999 EXAMPLE LINE LOCALITY DISTRICT']}))
+            with sqlite3.connect(db) as con:
+                con.execute('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',(9,'247','EXAMPLE LINE','247 Example Line, Locality','','Locality','Locality','District',-36.6,174.6))
+            self.assertIsNone(resolve(db,context))
+            with sqlite3.connect(db) as con:
+                con.execute('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',(10,'1','EXAMPLE LINE','1 Example Line, Locality','','Locality','Locality','District',-36.6,174.6))
+            self.assertEqual(resolve(db,context)['query'],'1 Example Line, Locality')
 
     def test_cross_streets(self):
         xy = [-400000000,-200000000]

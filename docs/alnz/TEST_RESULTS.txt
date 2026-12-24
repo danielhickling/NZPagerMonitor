@@ -3,33 +3,34 @@
 === Python syntax ===
 Python sources parse successfully.
 === FENZ location parser ===
-✔ FENZ unit address plus metadata (2.577891ms)
-✔ notification and ranges (0.419652ms)
-✔ unknown numbers and highways (0.218494ms)
-✔ unverified continuation withheld (0.092467ms)
-✔ scope and metadata (1.036626ms)
-✔ no house number fabricated from incident id (0.191715ms)
-✔ locality-only message gets two cross streets and a display candidate (2.162105ms)
-✔ cross-street fallback refuses incomplete or corrupt messages (0.434915ms)
-✔ FENZ intersection remains scoped to NZ FLEX (0.209561ms)
-✔ locality and cross streets resolve with no XY (0.225535ms)
-✔ FENZ Glade road type is accepted and expanded for intersection lookup (0.460723ms)
-✔ FENZ numbered Glade addresses normalize without using intersection fallback (0.718095ms)
-✔ road reference flag is limited to clean FENZ street-only messages (0.307446ms)
-ℹ tests 13
+✔ FENZ unit address plus metadata (3.536143ms)
+✔ notification and ranges (0.778284ms)
+✔ unknown numbers and highways (0.266365ms)
+✔ unverified continuation withheld (0.100339ms)
+✔ scope and metadata (1.204155ms)
+✔ no house number fabricated from incident id (0.192375ms)
+✔ locality-only message gets two cross streets and a display candidate (3.066616ms)
+✔ cross-street fallback refuses incomplete or corrupt messages (0.462506ms)
+✔ FENZ intersection remains scoped to NZ FLEX (0.325001ms)
+✔ locality and cross streets resolve with no XY (0.237032ms)
+✔ FENZ Glade road type is accepted and expanded for intersection lookup (0.49263ms)
+✔ FENZ numbered Glade addresses normalize without using intersection fallback (0.640249ms)
+✔ road reference flag is limited to clean FENZ street-only messages (0.286454ms)
+✔ FENZ Line street names are recognised with or without a house number (0.136783ms)
+ℹ tests 14
 ℹ suites 0
-ℹ pass 13
+ℹ pass 14
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 68.286363
+ℹ duration_ms 74.79146
 === Message FTS maintenance ===
-✔ live FTS external-content repair, update and delete (3.425457ms)
-✔ archive FTS external-content repair, update and delete (1.317483ms)
-✔ purge all repairs pre-existing mismatch and retains unrelated settings and autoincrement (1.147371ms)
-✔ purge before is transactional and keeps newer searchable rows (1.18044ms)
-✔ location reference flag persists, cannot replace precise pin, and clears on edited text (0.942457ms)
+✔ live FTS external-content repair, update and delete (2.62387ms)
+✔ archive FTS external-content repair, update and delete (1.003618ms)
+✔ purge all repairs pre-existing mismatch and retains unrelated settings and autoincrement (1.025951ms)
+✔ purge before is transactional and keeps newer searchable rows (1.083326ms)
+✔ location reference flag persists, cannot replace precise pin, and clears on edited text (0.899112ms)
 ℹ tests 5
 ℹ suites 0
 ℹ pass 5
@@ -37,7 +38,7 @@ Python sources parse successfully.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 66.580053
+ℹ duration_ms 62.72447
 === FLEX_NEXT parser ===
 Synthetic parser tests passed.
 Native parseLine compatibility tests passed.
@@ -52,12 +53,12 @@ test_index_and_lookup (test_nz_linz.Test.test_index_and_lookup) ... Building sea
   "noncurrent": 1,
   "invalid": 0
 }
-Database: /tmp/tmpc4qf0v8f/test.db
+Database: /tmp/tmp63nh9lx8/test.db
 Building search index…
 ok
 
 ----------------------------------------------------------------------
-Ran 1 test in 0.004s
+Ran 1 test in 0.005s
 
 OK
 {
@@ -69,15 +70,16 @@ OK
   "noncurrent": 1,
   "invalid": 0
 }
-Database: /tmp/tmpc4qf0v8f/test.db
+Database: /tmp/tmp63nh9lx8/test.db
 === FENZ resolver and intersections ===
 test_cross_streets (__main__.TestFenz.test_cross_streets) ... ok
+test_lowest_street_reference_within_locality (__main__.TestFenz.test_lowest_street_reference_within_locality) ... ok
 test_number_one_street_reference (__main__.TestFenz.test_number_one_street_reference) ... ok
 test_projection (__main__.TestFenz.test_projection) ... ok
 test_resolver (__main__.TestFenz.test_resolver) ... ok
 
 ----------------------------------------------------------------------
-Ran 4 tests in 0.008s
+Ran 5 tests in 0.010s
 
 OK
 test_bad_projection_no_partial_db (__main__.Roads.test_bad_projection_no_partial_db) ... ok
@@ -92,7 +94,7 @@ test_distinct_junctions_ambiguous (__main__.Roads.test_distinct_junctions_ambigu
   "unnamed": 0,
   "invalid": 0
 }
-Road database: /tmp/tmpe44i0fvc/nz_road_sections.db
+Road database: /tmp/tmpf8orn7sy/nz_road_sections.db
 ok
 test_interior_cross_without_node (__main__.Roads.test_interior_cross_without_node) ... {
   "schema_version": "1",
@@ -105,7 +107,7 @@ test_interior_cross_without_node (__main__.Roads.test_interior_cross_without_nod
   "unnamed": 0,
   "invalid": 0
 }
-Road database: /tmp/tmpwkyk18d4/nz_road_sections.db
+Road database: /tmp/tmpvdfcb_6u/nz_road_sections.db
 ok
 test_near_endpoint_and_locality (__main__.Roads.test_near_endpoint_and_locality) ... {
   "schema_version": "1",
@@ -118,7 +120,7 @@ test_near_endpoint_and_locality (__main__.Roads.test_near_endpoint_and_locality)
   "unnamed": 0,
   "invalid": 0
 }
-Road database: /tmp/tmpsnn0sl8a/nz_road_sections.db
+Road database: /tmp/tmp0i8h2dzf/nz_road_sections.db
 ok
 test_parallel_and_aliases (__main__.Roads.test_parallel_and_aliases) ... {
   "schema_version": "1",
@@ -131,7 +133,7 @@ test_parallel_and_aliases (__main__.Roads.test_parallel_and_aliases) ... {
   "unnamed": 0,
   "invalid": 0
 }
-Road database: /tmp/tmpcuez7597/nz_road_sections.db
+Road database: /tmp/tmpfte7qjrq/nz_road_sections.db
 ok
 test_shared_vertex (__main__.Roads.test_shared_vertex) ... {
   "schema_version": "1",
@@ -144,7 +146,7 @@ test_shared_vertex (__main__.Roads.test_shared_vertex) ... {
   "unnamed": 0,
   "invalid": 0
 }
-Road database: /tmp/tmpf5zkydxq/nz_road_sections.db
+Road database: /tmp/tmpg9kv0hdc/nz_road_sections.db
 ok
 test_t_junction (__main__.Roads.test_t_junction) ... {
   "schema_version": "1",
@@ -157,12 +159,12 @@ test_t_junction (__main__.Roads.test_t_junction) ... {
   "unnamed": 0,
   "invalid": 0
 }
-Road database: /tmp/tmph0m6yh7z/nz_road_sections.db
+Road database: /tmp/tmp6yzp1hus/nz_road_sections.db
 ok
 test_wkt (__main__.Roads.test_wkt) ... ok
 
 ----------------------------------------------------------------------
-Ran 8 tests in 0.010s
+Ran 8 tests in 0.009s
 
 OK
 === Map display ===
@@ -185,7 +187,5 @@ PASS: frozen feed, live-arrival count, duplicate alerts, deletion, resume and us
 PASS: comma/newline entry, paste, leading zeros, external value changes, clearing, both CAPCODE modes
 All source-level ALNZ regression checks passed.
 
-Installer: bash syntax, expected baseline check and modified-file refusal passed.
-Environment: Node v24.24.0, Python 3.12.16.
-SQLite regression driver: node:sqlite (development environment); Pi uses better-sqlite3.
-Full Vite build and live Pi migration were not tested here; installer runs the Pi checks and stages the build before stopping the service.
+Installer: syntax, 004 baseline check and mismatch refusal passed.
+Full frontend build, real LINZ database and live deployment not tested here; installer stages and verifies on the Pi.

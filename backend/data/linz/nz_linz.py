@@ -94,6 +94,7 @@ def build(archive, target, replace=False):
         if not inserted: raise ValueError('No current address records indexed.')
         print('Building search index…',flush=True)
         conn.execute('CREATE INDEX ix_address ON addresses(number_key,road_key)')
+        conn.execute('CREATE INDEX ix_road ON addresses(road_key)')
         meta={'schema_version':'1','source':'Toitū Te Whenua Land Information New Zealand (LINZ), NZ Addresses, CC BY 4.0','archive':Path(archive).name,'scanned':scanned,'indexed':inserted,'noncurrent':noncurrent,'invalid':invalid}
         conn.executemany('INSERT INTO metadata VALUES (?,?)',[(k,str(v)) for k,v in meta.items()]); conn.commit()
         if conn.execute('PRAGMA quick_check').fetchone()[0]!='ok': raise ValueError('SQLite integrity check failed')

@@ -3,7 +3,7 @@
 NZTM parameters: LINZ LINZS25002, EPSG:2193. CAD offsets are inferred, not official.
 No external geocoding or database modifications.
 """
-import json, math, sqlite3, sys
+import json, math, re, sqlite3, sys
 from pathlib import Path
 from nz_linz import lookup, norm, road_key, localities
 
@@ -45,6 +45,49 @@ def road_splits(query):
     for i in range(1,len(parts)):
         splits.setdefault(road_key(' '.join(parts[:i])),set()).add(' '.join(parts[i:]))
     return splits
+
+def street_reference(db, roads):
+    """Choose No. 1, else the lowest plain positive house number, within
+    one exact and unambiguous LINZ road/locality grouping.
+    """
+    splits={}
+    for q in roads[:4]:
+        if not isinstance(q,str) or not 1 <= len(q) <= 510:
+            continue
+        for key,loc in road_splits(q).items():
+            splits.setdefault(key,set()).update(loc)
+    if not splits:
+        return None
+    keys=sorted(splits)
+    sql=('SELECT address_id,number_key,road_key,full_address,unit,suburb,city,district,latitude,longitude '
+         'FROM addresses WHERE road_key IN ('+','.join('?' for _ in keys)+')')
+    group=None
+    lowest=None
+    winners=[]
+    with sqlite3.connect(Path(db).resolve().as_uri()+'?mode=ro',uri=True) as con:
+        for aid,num,road,full,unit,suburb,city,district,lat,lng in con.execute(sql,keys):
+            if not splits[road] & localities(suburb,city,district):
+                continue
+            # A broad city-only match may cover several different suburbs.
+            # Even if one has No. 1, do not choose an arbitrary locality.
+            candidate=(road,norm(suburb),norm(city),norm(district))
+            if group is None:
+                group=candidate
+            elif group != candidate:
+                return None
+            # Do not manufacture a simple street number from a flat, suffix,
+            # numbered range or a zero-number record.
+            if norm(unit) or not isinstance(num,str) or not re.fullmatch(r'[1-9][0-9]*',num) or len(num)>9:
+                continue
+            value=int(num)
+            point=dict(lat=lat,lng=lng,query=full,display=full,
+                       provider='linz_road_reference',approximate=True)
+            if lowest is None or value < lowest:
+                lowest=value
+                winners=[point]
+            elif value == lowest:
+                winners.append(point)
+    return winners[0] if len(winners)==1 else None
 
 def corroborate_road(db, roads, xy, max_m=300):
     # LINZ address points are evidence of road + locality, not a road centreline.
@@ -120,22 +163,12 @@ def resolve(db,context):
         road_db=Path(db).with_name('nz_road_sections.db')
         result=lookup_intersection(road_db,intersection.get('roads'),intersection.get('locality'))
         if result.get('status')=='matched': return result
-    # Number 1 is a street reference only, not a guessed incident address.
-    # Require one unambiguous exact LINZ address and never use this fallback
-    # when any explicit number, XY, or intersection was supplied.
+    # No. 1, or the lowest unambiguous house number in the same locality,
+    # is a street reference only, not an incident address.
     if (context.get('allowRoadReference') is True and not addresses
             and context.get('xy') is None and not intersection
             and not context.get('nonIncident')):
-        for road in context.get('roads', [])[:4]:
-            if not isinstance(road,str) or not 1 <= len(road) <= 510:
-                continue
-            r=lookup(db,'1 '+road)
-            if r.get('status')=='ambiguous':
-                return None
-            if r.get('status')=='matched':
-                return dict(lat=r['lat'],lng=r['lng'],query=r['address'],
-                            display=r['address'],provider='linz_road_reference',
-                            approximate=True)
+        return street_reference(db, context.get('roads', []))
     return None
 
 if __name__=='__main__':

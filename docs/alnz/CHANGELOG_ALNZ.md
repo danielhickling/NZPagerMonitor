@@ -3,6 +3,12 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261224-010
+- Native System Update and status bar now use only danielhickling/NZPagerMonitor/main. The backend checks Git using the service account, not a browser-side upstream GitHub request.
+- Guarded one-time migration into a canonical NZ checkout with the old installation preserved, and staged native fast-forward updates with SQLite backups and startup commit verification.
+- Application updates no longer run OS/decoder upgrades. Disable unvalidated standalone remote client and Docker update paths to prevent upstream pulls.
+- Add NZ build identity, repository links, setup documentation and synthetic source/backup-copy guards. Pi migration and production build validation pending.
+
 ## 20261224-009
 - Protocol/function-aware deduplication with a database identity guard and original receiver provenance for revised decodes.
 - Conservative local FLEX_NEXT two-part FENZ joining with matching explicit incident identifiers; opt-in next-frame inference is labelled and not auto-geocoded.

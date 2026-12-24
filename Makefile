@@ -30,7 +30,7 @@ help: ## Show this help
 	@echo ""
 	@echo "  $(YELLOW)MAINTENANCE$(RESET)"
 	@echo "  make build          Rebuild Docker images"
-	@echo "  make update         Pull latest + rebuild + restart"
+	@echo "  make update         Disabled pending NZ Docker validation"
 	@echo "  make clean          Remove containers, images, and volumes (DELETES DATA!)"
 	@echo ""
 
@@ -81,11 +81,9 @@ logs: ## Follow container logs
 build: ## Rebuild Docker images without cache
 	docker compose build --no-cache
 
-update: ## Pull latest code, rebuild, and restart
-	git pull
-	docker compose down
-	docker compose up -d --build
-	@echo "$(GREEN)✓ Updated and restarted$(RESET)"
+update: ## NZ Docker update is not yet commissioned
+	@echo "NZ Docker updates require a reviewed deployment; upstream git pull is disabled."
+	@exit 1
 
 clean: ## Remove everything including data volume (DELETES DATABASE!)
 	@echo "$(YELLOW)WARNING: This will delete the database and all messages!$(RESET)"

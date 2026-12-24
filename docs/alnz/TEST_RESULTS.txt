@@ -331,3 +331,6 @@ Build 20261224-009
 - Frontend production build not performed: npm packages unavailable in offline
   workspace. Installer builds using the Pi's installed dependencies before
   changing live source. Live Pi, RF, and production LINZ outcomes not verified.
+
+Build 010 (2026-12-24): existing full source suite and six NZ updater/migration regression tests passed locally (Node 24, Python 3). Native service migration, private deploy-key access from Pi and production Vite build not run here.
+Build 010 smoke test: temporary local Git origin and SQLite files, mocked sudo/systemd/frontend build/health; preflight, migration, original checkout preservation, exact data preservation, subsequent fast-forward and DB backup passed. No live Pi was touched.

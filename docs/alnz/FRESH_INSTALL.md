@@ -1,6 +1,6 @@
 # NZ Pager Monitor — fresh installation (development instructions)
 
-Release: ALNZ_PagerMonitor_20261224-008. Upstream application: 2.5.0.
+Release: NZ Pager Monitor 20261224-010. Upstream application: 2.5.0.
 Target: a **new** Raspberry Pi (Debian 13 arm64 / Pi 5), configured separately
 from the working receiver. Commands are a manual installation guide, not a
 verified end-to-end installer. The Build 008 controlled upgrade, regression checks and frontend compilation passed on the existing Pi; a new installation has not been independently commissioned.
@@ -37,7 +37,7 @@ for engine/dependency errors; the lockfiles are retained from the source export.
 
 ## 2. Obtain the release source
 
-For a new development or fresh installation checkout, the private GitHub
+For a new development or fresh installation checkout, the NZ GitHub
 repository is the canonical source. If your Git client has authorised access,
 clone into a new directory:
 
@@ -48,24 +48,11 @@ cd ~/pagermonitor
 bash tests/alnz/run.sh
 ```
 
-Check the checked-out release against this guide. Alternatively, use the
-matching numbered bundle as described below. Choose only one method.
-
-Extract the release ZIP on your Windows computer. Copy its .bundle file to
-the new Pi (for example use SCP with the Pi's actual username and IP).
-From the Pi home directory, create a new Git checkout:
-
-```bash
-cd ~
-git clone ALNZ_PagerMonitor_20261224-008.bundle pagermonitor
-cd ~/pagermonitor
-git checkout main
-git log -2 --oneline
-bash tests/alnz/run.sh
-```
-
-The clone must be into a new directory. Do not use this command to replace
-an existing checkout. The package contains no live .env, databases or aliases.
+Check the checked-out release against this guide using `cat NZ_BUILD`.
+If Git access requires authentication, see the dedicated read-only deploy
+key instructions in [the NZ Git update guide](UPGRADE_010.md). Clone into a
+new directory, never overwrite an existing working installation. Use that
+guide for the one-time migration of an existing service.
 
 ## 3. Build dependencies and web interface
 
@@ -246,3 +233,9 @@ and any local alias/receiver settings. Retain the separately imported LINZ
 indexes or their original archives. Test restoration on a separate machine.
 Neither source Git nor this distribution is a substitute for live backups.
 For a matching Build 007 installation, see [the Build 008 upgrade guide](UPGRADE_008.md). For older builds, use the matching staged upgrade sequence in the [release changelog](CHANGELOG_ALNZ.md).
+
+## 8. Application updates
+
+The native NZ web updater requires a clean NZ main checkout and a scoped
+passwordless systemctl restart permission. See [the update guide](UPGRADE_010.md).
+Do not grant broad upstream passwordless apt/make permissions or run upstream update scripts.

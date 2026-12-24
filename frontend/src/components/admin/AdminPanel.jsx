@@ -329,18 +329,18 @@ export default function AdminPanel({ sdrStatus, serverStatus, onRulesChange, onG
               borderTop:'1px solid var(--border-soft)',
               textAlign:'center', fontSize:'0.67rem', color:'var(--text-3)',
               fontFamily:'monospace', lineHeight:2 }}>
-              PagerMonitor&nbsp;
+              NZ Pager Monitor&nbsp;
               <span style={{ color:'var(--accent-green)' }}>
-                v{serverStatus?.version || '—'}
+                {serverStatus?.nzBuild || ('v' + (serverStatus?.version || '—'))}
               </span>
               &nbsp;·&nbsp;
-              <a href="https://github.com/dj3ky/pagermonitor/blob/main/CHANGELOG.md"
+              <a href="https://github.com/danielhickling/NZPagerMonitor/blob/main/docs/alnz/CHANGELOG_ALNZ.md"
                 target="_blank" rel="noopener noreferrer"
                 style={{ color:'var(--text-3)', textDecoration:'underline dotted' }}>
                 changelog
               </a>
               &nbsp;·&nbsp;
-              <a href="https://github.com/dj3ky/pagermonitor"
+              <a href="https://github.com/danielhickling/NZPagerMonitor"
                 target="_blank" rel="noopener noreferrer"
                 style={{ color:'var(--text-3)', textDecoration:'underline dotted' }}>
                 GitHub

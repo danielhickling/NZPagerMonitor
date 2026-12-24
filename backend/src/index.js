@@ -134,6 +134,7 @@ async function main() {
       res.json({
         ok:      true,
         status:  'healthy',
+        ...require('./services/nzUpdate').installed,
         version: require('../package.json').version,
         uptime: {
           seconds: Math.floor(uptime),

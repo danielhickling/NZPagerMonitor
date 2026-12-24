@@ -1,31 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { Wifi, WifiOff, Trash2, RefreshCw, Activity, Settings2, ChevronDown, ChevronUp, Save, Download, GitCommit, Pencil, Check, X, Radio, Terminal } from 'lucide-react';
+import { Wifi, WifiOff, Trash2, RefreshCw, Activity, Settings2, ChevronDown, ChevronUp, Save, Download, Pencil, Check, X, Radio, Terminal } from 'lucide-react';
 import { useSite } from '../../context/SiteContext.jsx';
 import { normTs } from '../../utils/time.js';
 import { sendWsMessage, subscribeWsMessages } from '../../hooks/useWebSocket.js';
-
-const GITHUB_REPO = 'Dj3ky/PagerMonitor';
-const GITHUB_API  = `https://api.github.com/repos/${GITHUB_REPO}/commits/main`;
-
-// This is a monorepo (client/, backend/, frontend/ all in one repo) — a client's reported
-// gitHash differing from latestSha doesn't mean ITS code is outdated, only that the repo
-// moved on since it last pulled. Diff the two hashes via GitHub's compare API and only
-// call it an update if the changed files actually fall under client/. Same approach as
-// the status-bar badge in App.jsx.
-async function clientPathChanged(fromHash, latestSha, cacheRef) {
-  if (!fromHash || !latestSha || fromHash === latestSha) return false;
-  const cacheKey = `${fromHash}..${latestSha}`;
-  const cached = cacheRef.current.get(cacheKey);
-  if (cached) return cached.some(f => f.startsWith('client/'));
-  try {
-    const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/compare/${fromHash}...${latestSha}`);
-    if (!r.ok) return false;
-    const d = await r.json();
-    const files = (d.files || []).map(f => f.filename);
-    cacheRef.current.set(cacheKey, files);
-    return files.some(f => f.startsWith('client/'));
-  } catch { return false; }
-}
 
 function FieldLabel({ text }) {
   const m = text.match(/^(.*?)(\s*\(-[a-zA-Z]+\))$/);
@@ -101,14 +78,13 @@ function Flash({ msg }) {
   }}>{msg.text}</div>;
 }
 
-function ClientCard({ client, configs, channels, latestSha, clientUpdate, onRemove, onSaveConfig, onSendCommand, onRename, onSetColor, onViewLogs, flash }) {
+function ClientCard({ client, configs, channels, onRemove, onSaveConfig, onRename, onSetColor, onViewLogs, flash }) {
   const { locale, hour12 } = useSite();
   const live = client.liveConfig || {};
   const [expanded, setExpanded] = useState(false);
   const existingCfg = configs.find(c => c.clientId === client.id);
   const [dongles, setDongles] = useState(() => normalizeDongleConfig(existingCfg?.config));
   const [saving, setSaving] = useState(false);
-  const [updating, setUpdating] = useState(false);
   const [cfgMsg, setCfgMsg] = useState(null);
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(client.displayName || '');
@@ -146,16 +122,6 @@ function ClientCard({ client, configs, channels, latestSha, clientUpdate, onRemo
       flashCfg('ok', `Config saved (v${r.version}) — client will pick up in ≤60s`);
     } catch (e) { flashCfg('err', e.message); }
     finally { setSaving(false); }
-  };
-
-  const sendUpdate = async () => {
-    if (!confirm(`Send remote update command to "${client.id}"?\n\nThis will run update.sh on the client (git pull + npm install + service restart). The client will update within 60 seconds.`)) return;
-    setUpdating(true);
-    try {
-      await onSendCommand(client.id, 'update');
-      flashCfg('ok', '✓ Update queued — client will run update.sh within 60s');
-    } catch (e) { flashCfg('err', e.message); }
-    finally { setUpdating(false); }
   };
 
   return (
@@ -217,10 +183,8 @@ function ClientCard({ client, configs, channels, latestSha, clientUpdate, onRemo
         <button className="pm-btn" onClick={() => setExpanded(e => !e)} title="Remote config">
           <Settings2 size={12}/> Config {expanded ? <ChevronUp size={11}/> : <ChevronDown size={11}/>}
         </button>
-        <button className="pm-btn" onClick={sendUpdate} disabled={updating}
-          title="Send remote update command — runs update.sh on the client"
-          style={{ color: client.pendingCommand === 'update' ? 'var(--accent-amber)' : undefined }}>
-          <Download size={12}/> {updating ? 'Queuing…' : client.pendingCommand === 'update' ? 'Update pending…' : 'Update'}
+        <button className="pm-btn" disabled title="Remote updates disabled until the NZ client migration is validated.">
+          <Download size={12}/> Update
         </button>
         <button className="pm-btn" onClick={() => onViewLogs(client.id)}
           title="View this client's live logs — no SSH needed">
@@ -285,24 +249,6 @@ function ClientCard({ client, configs, channels, latestSha, clientUpdate, onRemo
           );
         })()}
 
-        {/* Update availability badge — only when the client/ subtree actually changed */}
-        {latestSha && client.gitHash && clientUpdate && (
-          <span title={`Client: ${client.gitHash.slice(0,7)} · GitHub: ${latestSha.slice(0,7)}`}
-            style={{ fontSize:'0.7rem', fontWeight:700, padding:'0.2rem 0.55rem', borderRadius:'0.75rem',
-              color:'var(--accent-amber)',
-              background:'color-mix(in srgb,var(--accent-amber) 15%,transparent)',
-              border:'1px solid color-mix(in srgb,var(--accent-amber) 35%,transparent)',
-              display:'flex', alignItems:'center', gap:'0.3rem', whiteSpace:'nowrap',
-          }}>
-            <GitCommit size={10}/> Update available
-          </span>
-        )}
-        {latestSha && client.gitHash && !clientUpdate && (
-          <span title={`Up to date · ${client.gitHash.slice(0,7)}`}
-            style={{ fontSize:'0.7rem', color:'var(--text-3)', display:'flex', alignItems:'center', gap:'0.3rem' }}>
-            <GitCommit size={10}/> Up to date
-          </span>
-        )}
       </div>
 
       {/* Stats grid */}
@@ -556,9 +502,6 @@ export default function SdrClients() {
   const [channels, setChannels]   = useState([]); // voice channel catalog, for airband mode's checklist
   const [loading, setLoading]     = useState(true);
   const [msg, setMsg]             = useState(null);
-  const [latestSha, setLatestSha] = useState(null); // latest GitHub commit SHA
-  const [clientUpdateFlags, setClientUpdateFlags] = useState({}); // gitHash -> update-relevant?
-  const compareCacheRef = useRef(new Map());
   const [viewingLogsId, setViewingLogsId] = useState(null);
   const [logLines, setLogLines]   = useState([]);
   const timerRef                  = useRef(null);
@@ -598,25 +541,6 @@ export default function SdrClients() {
     }).catch(() => setLoading(false));
   };
 
-  // Fetch latest GitHub commit once on mount (no need to poll frequently)
-  useEffect(() => {
-    fetch(GITHUB_API)
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.sha) setLatestSha(data.sha); })
-      .catch(() => {});
-  }, []);
-
-  // For each distinct client hash, resolve whether the gap to latestSha actually
-  // touches client/ — see clientPathChanged() above.
-  useEffect(() => {
-    if (!latestSha) return;
-    const hashes = [...new Set(clients.map(c => c.gitHash).filter(Boolean))];
-    let cancelled = false;
-    Promise.all(hashes.map(h => clientPathChanged(h, latestSha, compareCacheRef).then(v => [h, v])))
-      .then(entries => { if (!cancelled) setClientUpdateFlags(Object.fromEntries(entries)); });
-    return () => { cancelled = true; };
-  }, [latestSha, JSON.stringify(clients.map(c => c.gitHash))]);
-
   useEffect(() => {
     load();
     timerRef.current = setInterval(load, 15_000);
@@ -651,12 +575,7 @@ export default function SdrClients() {
     return r;
   };
 
-  const sendCommand = async (id, command) => {
-    const r = await api('POST', `/admin/sdr-clients/${encodeURIComponent(id)}/command`, { command });
-    if (!r.ok) throw new Error(r.error || 'Command failed');
-    load(); // refresh to show pending state
-    return r;
-  };
+
 
   return (
     <div style={{ maxWidth:'720px' }}>
@@ -668,7 +587,7 @@ export default function SdrClients() {
         <button className="pm-btn" onClick={load}><RefreshCw size={12}/> Refresh</button>
       </h2>
       <p style={{ fontSize:'0.82rem', color:'var(--text-3)', marginBottom:'1rem', lineHeight:1.6 }}>
-        Remote Raspberry Pi clients. Online = seen within 90 seconds. Use <strong>Config</strong> to push SDR settings remotely without SSH.
+        Remote Raspberry Pi clients. Online = seen within 90 seconds. Use <strong>Config</strong> to push SDR settings remotely without SSH. Remote updates are disabled until the NZ client migration is validated.
       </p>
 
       <Flash msg={msg}/>
@@ -682,9 +601,8 @@ export default function SdrClients() {
       )}
 
       {!loading && clients.map(c => (
-        <ClientCard key={c.id} client={c} configs={configs} channels={channels} latestSha={latestSha}
-          clientUpdate={!!clientUpdateFlags[c.gitHash]}
-          onRemove={remove} onSaveConfig={saveConfig} onSendCommand={sendCommand} onRename={rename} onSetColor={setColor}
+        <ClientCard key={c.id} client={c} configs={configs} channels={channels}
+          onRemove={remove} onSaveConfig={saveConfig} onRename={rename} onSetColor={setColor}
           onViewLogs={setViewingLogsId} flash={flash} />
       ))}
 

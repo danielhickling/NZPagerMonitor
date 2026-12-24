@@ -267,10 +267,8 @@ function StatusItems({ sdrStatus, serverStatus, wsStatus, messageCount, latestSh
         if (!latestSha) return null;
         const serverHash = serverStatus?.gitHash;
 
-        // updateFlags is path-aware: it only flags "server" when the diff between
-        // serverHash and latestSha touches backend/frontend, and only flags "client"
-        // when some client's diff touches client/ — see App.jsx for why a plain hash
-        // mismatch isn't enough in this monorepo.
+        // NZ update availability comes from the authenticated server-side check.
+        // Standalone client update badges stay disabled until that workflow is verified.
         const serverUpdate = updateFlags?.server ?? false;
         const clientUpdate = updateFlags?.client ?? false;
 

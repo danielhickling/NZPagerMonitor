@@ -151,7 +151,7 @@ MULTIMON_QUIET=1`}
           {[
             '# On the Raspberry Pi:',
             'sudo apt update && sudo apt install -y rtl-sdr multimon-ng nodejs npm',
-            'git clone https://github.com/dj3ky/pagermonitor.git ~/pagermonitor',
+            'git clone https://github.com/danielhickling/NZPagerMonitor.git ~/pagermonitor',
             'cd ~/pagermonitor/client',
             'bash install.sh',
             '',

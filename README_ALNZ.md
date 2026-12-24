@@ -24,7 +24,7 @@ SQLite FTS5 maintenance and controlled upgrades.
 
 ## Repository and release history
 
-The private GitHub repository
+The GitHub repository
 [danielhickling/NZPagerMonitor](https://github.com/danielhickling/NZPagerMonitor)
 is now the canonical development source. The repository has been renamed to NZPagerMonitor. Historical release filenames
 and internal compatibility identifiers retain ALNZ, but the project display
@@ -35,9 +35,8 @@ release tags do not necessarily match the remote commits.
 
 Use a fresh authenticated clone or a clean checkout already following
 GitHub main for development. Do **not** force-push original release bundles
-over the current remote history. Each numbered release is deployed to the
-Pi via its own guarded installer and instructions; do not use a Git
-checkout or upstream updater to overwrite the live receiver.
+over the current remote history. Build 010 supports guarded native system updates after a one-time migration
+into a clean canonical NZ checkout. See [the migration/update guide](docs/alnz/UPGRADE_010.md). Do not use a Git reset or upstream updater to overwrite the live receiver.
 
 No private message data, local aliases, LINZ CSV archives or generated
 indexes, credentials, or running-service settings belong in Git. Maintain

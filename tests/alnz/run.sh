@@ -35,4 +35,7 @@ echo '=== Map display ==='
 node tests/alnz/test_display.mjs
 echo '=== Feed pause and capcode entry ==='
 node tests/alnz/test_ui_logic.mjs "$root/frontend"
+echo '=== NZ Git updater and migration guards ==='
+for file in update.sh update-web.sh client/update.sh tools/nz/update-common.sh tools/nz/migrate-host.sh; do bash -n "$file"; done
+node --test tests/alnz/test_nz_update.js
 echo 'All source-level ALNZ regression checks passed.'

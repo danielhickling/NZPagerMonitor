@@ -588,13 +588,13 @@ router.get('/geo-data/fetch', platformOnly, (req, res) => {
   res.setHeader('Connection',    'keep-alive');
   res.flushHeaders();
 
-  const send = obj => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
+  const send = obj => { if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
 
   // Keepalive — fetchStreets.js/fetchPlaces.js tile large countries (see
   // scripts/geoBounds.js), which can run far longer than a typical request; this
   // just has to keep bytes flowing so a reverse proxy's idle-connection timeout
   // doesn't cut the stream, regardless of how long the actual download takes.
-  const hb = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 20_000);
+  const hb = setInterval(() => { if (!res.writableEnded && !res.destroyed) res.write(': ping\n\n'); }, 20_000);
 
   // fetchStreets.js/fetchPlaces.js checkpoint progress to a .progress.json file after
   // every tile, so it's safe to kill and resume — but if we DIDN'T kill it here, a
@@ -1016,6 +1016,7 @@ router.post('/sdr-clients/:id/command', platformOnly, (req, res) => {
   try {
     const { command } = req.body;
     if (!command) return res.status(400).json({ error: 'command required' });
+    if (command === 'update') return res.status(409).json({ error: 'Remote client updates are disabled until the client is migrated to NZPagerMonitor and its update workflow is verified.' });
     const id = decodeURIComponent(req.params.id);
     setPendingCommand(id, command);
     addAuditLog(req.session?.username || 'admin', 'client.command', `id=${id} cmd=${command}`);
@@ -1162,6 +1163,8 @@ router.post('/ai-geocode/test', platformOnly, async (req, res) => {
 // ── System Update (instance-wide) ──────────────────────────────────────────────
 const ROOT_DIR      = path.join(__dirname, '../../..');
 const UPDATE_SCRIPT = path.join(ROOT_DIR, 'update-web.sh');
+const nzUpdate = require('../services/nzUpdate');
+let updateRunning = false;
 
 function detectUpdateEnvironment() {
   const dockerEnv = process.env.PM_UPDATE_MODE || '';
@@ -1169,8 +1172,8 @@ function detectUpdateEnvironment() {
     return {
       mode: 'docker',
       supported: false,
-      reason: 'The web updater is only supported for host/systemd installs. In Docker, use the documented host-side update workflow from the Makefile instead.',
-      commands: ['make update'],
+      reason: 'The web updater is only supported for host/systemd installs. Docker updates require a separately reviewed NZ deployment; do not use the upstream updater.',
+      commands: [],
     };
   }
 
@@ -1179,8 +1182,8 @@ function detectUpdateEnvironment() {
       return {
         mode: 'docker',
         supported: false,
-        reason: 'The web updater is only supported for host/systemd installs. In Docker, use the documented host-side update workflow from the Makefile instead.',
-        commands: ['make update'],
+        reason: 'The web updater is only supported for host/systemd installs. Docker updates require a separately reviewed NZ deployment; do not use the upstream updater.',
+        commands: [],
       };
     }
   } catch (_) {}
@@ -1191,8 +1194,8 @@ function detectUpdateEnvironment() {
       return {
         mode: 'docker',
         supported: false,
-        reason: 'The web updater is only supported for host/systemd installs. In Docker, use the documented host-side update workflow from the Makefile instead.',
-        commands: ['make update'],
+        reason: 'The web updater is only supported for host/systemd installs. Docker updates require a separately reviewed NZ deployment; do not use the upstream updater.',
+        commands: [],
       };
     }
   } catch (_) {}
@@ -1205,16 +1208,25 @@ function detectUpdateEnvironment() {
   };
 }
 
-// GET /admin/update/status — local git info (frontend fetches GitHub API itself)
-router.get('/update/status', platformOnly, (_req, res) => {
-  const updateEnv = detectUpdateEnvironment();
-  let localHash = null, localDate = null, localCommits = null;
-  try {
-    localHash    = execSync('git rev-parse --short HEAD',      { cwd: ROOT_DIR, timeout: 5000, stdio: 'pipe' }).toString().trim();
-    localDate    = execSync('git log -1 --format=%ci',         { cwd: ROOT_DIR, timeout: 5000, stdio: 'pipe' }).toString().trim();
-    localCommits = execSync('git rev-parse HEAD',              { cwd: ROOT_DIR, timeout: 5000, stdio: 'pipe' }).toString().trim();
-  } catch (_) {}
-  res.json({ version, localHash, localDate, localCommits, updateEnv });
+async function nzHostUpdateStatus() {
+  const info = await nzUpdate.getUpdateStatus(ROOT_DIR, detectUpdateEnvironment());
+  const running = nzUpdate.installed.gitHash;
+  if (running && info.localCommits && running !== info.localCommits) {
+    info.updateEnv = { ...info.updateEnv, supported: false,
+      reason: 'Source on disk differs from the running service. Check service status and restart over SSH before updating again.' };
+    info.updateAvailable = false;
+    info.pendingRestart = true;
+    info.localCommits = running;
+    info.localHash = running.slice(0, 7);
+    info.nzBuild = nzUpdate.installed.nzBuild;
+    info.localDate = null;
+  }
+  return info;
+}
+// GET /admin/update/status — authenticated, server-side Git check.
+router.get('/update/status', platformOnly, async (_req, res) => {
+  const info = await nzHostUpdateStatus();
+  res.json({ version, ...info, updating: updateRunning });
 });
 
 // Strip ANSI colour escape codes (e.g. \x1b[33m) from Vite/npm output
@@ -1223,13 +1235,19 @@ function stripAnsi(str) {
 }
 
 // POST /admin/update — streams update-web.sh output via SSE, then restarts service
-router.post('/update', platformOnly, (req, res) => {
-  const updateEnv = detectUpdateEnvironment();
-  if (!updateEnv.supported) {
-    return res.status(409).json({
-      error: updateEnv.reason,
-      updateEnv,
-    });
+router.post('/update', platformOnly, async (req, res) => {
+  if (updateRunning) return res.status(409).json({ error: 'An update is already running.' });
+  const expected = req.body?.sha;
+  if (typeof expected !== 'string' || !nzUpdate.SHA.test(expected)) {
+    return res.status(400).json({ error: 'Refresh the update status and select the latest NZ commit.' });
+  }
+  updateRunning = true;
+  // Fail closed for old/dirty checkouts, unavailable credentials or changed remote heads.
+  const info = await nzHostUpdateStatus();
+  if (!info.updateEnv.supported || !info.updateAvailable || info.remoteInfo?.sha !== expected) {
+    updateRunning = false;
+    return res.status(409).json({ error: info.updateEnv.reason || info.remoteError ||
+      'No matching NZ update is available. Refresh and try again.', updateEnv: info.updateEnv });
   }
 
   res.setHeader('Content-Type',  'text/event-stream');
@@ -1237,13 +1255,13 @@ router.post('/update', platformOnly, (req, res) => {
   res.setHeader('Connection',    'keep-alive');
   res.flushHeaders();
 
-  const send = obj => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
-  const hb   = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 20_000);
-  req.on('close', () => clearInterval(hb));
+  const send = obj => { if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
+  const hb   = setInterval(() => { if (!res.writableEnded && !res.destroyed) res.write(': ping\n\n'); }, 20_000);
+  res.on('close', () => clearInterval(hb));
 
-  const child = spawn('bash', [UPDATE_SCRIPT], {
+  const child = spawn('bash', [UPDATE_SCRIPT, expected], {
     cwd: ROOT_DIR,
-    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', TERM: 'dumb' },
+    env: { ...nzUpdate.gitEnvironment(), FORCE_COLOR: '0', NO_COLOR: '1', TERM: 'dumb' },
   });
 
   child.stdout.on('data', d =>
@@ -1253,24 +1271,28 @@ router.post('/update', platformOnly, (req, res) => {
     d.toString().split('\n').forEach(l => { const c = stripAnsi(l); if (c.trim()) send({ type: 'log', text: c, err: true }); })
   );
   child.on('error', err => {
-    send({ type: 'error', text: err.message });
+    updateRunning = false;
+    send({ type: 'error', text: 'Could not start the NZ updater.' });
     clearInterval(hb);
     res.end();
   });
   child.on('close', code => {
     clearInterval(hb);
     if (code !== 0) {
+      updateRunning = false;
       send({ type: 'error', text: `Update script exited with code ${code}` });
       res.end();
       return;
     }
-    send({ type: 'restarting' });
+    send({ type: 'restarting', sha: expected });
     res.end();
-    addAuditLog(req.session?.username || 'admin', 'system.update', 'web update completed');
+    try { addAuditLog(req.session?.username || 'admin', 'system.update', 'NZ Git update staged: ' + expected); } catch (_) {}
     // Restart the service — spawned detached so it survives this process dying
     setTimeout(() => {
-      const r = spawn('sudo', ['systemctl', 'restart', 'pagermonitor'],
+      const r = spawn('sudo', ['-n', '/usr/bin/systemctl', 'restart', 'pagermonitor'],
         { detached: true, stdio: 'ignore' });
+      r.on('error', () => { updateRunning = false; logger.error('NZ update: service restart failed; restart over SSH.'); });
+      r.on('close', code => { if (code !== 0) { updateRunning = false; logger.error('NZ update: service restart failed; restart over SSH.'); } });
       r.unref();
     }, 800);
   });

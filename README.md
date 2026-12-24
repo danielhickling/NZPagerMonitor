@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261224--009-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261224--010-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261224-009** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261224-010** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -17,15 +17,25 @@ receiver, Node.js backend, React web interface and SQLite storage while
 adding NZ-specific decoding and address handling.
 
 Formerly called ALNZ PagerMonitor, the project is now **NZ Pager Monitor**.
-The canonical private repository is [NZPagerMonitor](https://github.com/danielhickling/NZPagerMonitor).
+The canonical repository is [NZPagerMonitor](https://github.com/danielhickling/NZPagerMonitor).
 Historical release filenames and internal compatibility identifiers may still
 contain ALNZ; existing installations do not need to be renamed or rebuilt
 to use the new display name.
 
 [Fresh Raspberry Pi setup](docs/alnz/FRESH_INSTALL.md) ·
-[Upgrade Build 008 to 009](docs/alnz/UPGRADE_009.md) ·
+[NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 010: NZ Git updates
+
+Admin → System → Update now checks and installs only the maintained
+NZPagerMonitor main branch, with server-side Git access, a clean checkout
+requirement, fast-forward protection, staged builds/regression tests and
+SQLite backups. Existing manually patched installations require the
+[one-time NZ Git migration](docs/alnz/UPGRADE_010.md). No OS or receiver
+software upgrades occur. Remote client and Docker automatic updates remain
+disabled pending separate validation.
 
 ## Build 009 improvements
 
@@ -148,16 +158,14 @@ datasets and generated databases are not part of this repository.
 
 ### Existing NZ Pager Monitor installation
 
-Use the matching numbered upgrade package. For the current release, follow
-[Build 008 → 009](docs/alnz/UPGRADE_009.md). The installer verifies the source
-hashes, runs regression checks and builds the frontend in staging before
-stopping the service. It makes private backups, applies only the listed
-changes and checks health after restart.
+For Build 010, use the [NZ Git migration and update guide](docs/alnz/UPGRADE_010.md).
+The old upstream checkout and all private runtime data are backed up during
+the one-time migration. Once the canonical NZ checkout is installed, use
+Admin → System → Update (or the guarded `bash update.sh` over SSH).
 
-**Do not overwrite a running receiver with a source clone, run an upstream
-update script, or use the upstream web updater to deploy this fork.** Stop
-if a source hash or database check fails. GitHub is the development source
-of truth, not the live receiver's configuration or database backup.
+**Do not change an old upstream checkout's origin and pull/reset, overwrite
+a running receiver, or use an upstream update script.** GitHub is the source
+of truth for the application, not a backup of receiver settings or messages.
 
 ## Verification
 
@@ -183,7 +191,7 @@ system.
 
 - [Fresh installation](docs/alnz/FRESH_INSTALL.md)
 - [NZ Pager Monitor change history](docs/alnz/CHANGELOG_ALNZ.md)
-- [Upgrade 004](docs/alnz/UPGRADE_004.md) · [005](docs/alnz/UPGRADE_005.md) · [006](docs/alnz/UPGRADE_006.md) · [007](docs/alnz/UPGRADE_007.md) · [008](docs/alnz/UPGRADE_008.md) · [009](docs/alnz/UPGRADE_009.md)
+- [Upgrade 004](docs/alnz/UPGRADE_004.md) · [005](docs/alnz/UPGRADE_005.md) · [006](docs/alnz/UPGRADE_006.md) · [007](docs/alnz/UPGRADE_007.md) · [008](docs/alnz/UPGRADE_008.md) · [009](docs/alnz/UPGRADE_009.md) · [010](docs/alnz/UPGRADE_010.md)
 - [Source provenance and Git workflow](README_ALNZ.md)
 - [Imported upstream feature reference](README_UPSTREAM.md)
 - [Original upstream changelog](CHANGELOG.md)

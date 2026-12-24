@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { useAuth }      from './context/AuthContext.jsx';
 import { useSite }      from './context/SiteContext.jsx';
 import { useWebSocket, subscribeWsMessages } from './hooks/useWebSocket.js';
-import { fetchHistory, fetchSearch, fetchStatus, fetchRules, fetchGroups, fetchAliases, fetchSources } from './utils/api.js';
+import { fetchHistory, fetchSearch, fetchStatus, fetchRules, fetchGroups, fetchAliases, fetchSources, adminFetchUpdateStatus } from './utils/api.js';
 import LoginPage     from './components/LoginPage.jsx';
 import Header        from './components/Header.jsx';
 import BottomNav     from './components/BottomNav.jsx';
@@ -198,56 +198,31 @@ export default function App() {
     return () => clearInterval(t);
   }, [user]);
 
-  // Fetch latest GitHub commit SHA on login + re-check every hour
-  // Used by status bar to show update availability badges
+  // Only platform admins check the maintained NZ repository, via the backend.
+  // Private Git access stays on the Pi. Never infer client updates from upstream hashes.
   useEffect(() => {
-    if (!user) return;
-    const check = () =>
-      fetch('https://api.github.com/repos/Dj3ky/PagerMonitor/commits/main')
-        .then(r => r.ok ? r.json() : null)
-        .then(d => { if (d?.sha) setLatestSha(d.sha); })
-        .catch(() => {});
-    check();
-    const t = setInterval(check, 60 * 60 * 1000); // re-check every hour
-    return () => clearInterval(t);
-  }, [user]);
-
-  // This is a monorepo (client/, backend/, frontend/ all in one repo), so the server
-  // and every SDR client just report their own `git rev-parse HEAD` of the whole tree.
-  // Comparing that hash directly against latestSha above would flag "update available"
-  // for a Pi client even when the newest commit only touched backend/ or frontend/ (and
-  // vice versa for the server). Instead, diff each reported hash against latestSha via
-  // GitHub's compare API and only flag it if the changed files actually fall under the
-  // relevant directory. Results are cached per hash pair since hashes rarely change.
-  const compareCacheRef = useRef(new Map());
-  useEffect(() => {
-    if (!latestSha) return;
-    const serverHash    = serverStatus?.gitHash;
-    const clientHashes  = [...new Set((serverStatus?.sdrClients ?? []).map(c => c.gitHash).filter(Boolean))];
-
-    const touchesPath = async (fromHash, prefixes) => {
-      if (!fromHash || fromHash === latestSha) return false;
-      const cacheKey = `${fromHash}..${latestSha}`;
-      const cached = compareCacheRef.current.get(cacheKey);
-      if (cached) return cached.some(f => prefixes.some(p => f.startsWith(p)));
-      try {
-        const r = await fetch(`https://api.github.com/repos/Dj3ky/PagerMonitor/compare/${fromHash}...${latestSha}`);
-        if (!r.ok) return false;
-        const d = await r.json();
-        const files = (d.files || []).map(f => f.filename);
-        compareCacheRef.current.set(cacheKey, files);
-        return files.some(f => prefixes.some(p => f.startsWith(p)));
-      } catch { return false; }
-    };
-
+    setLatestSha(null);
+    setUpdateFlags({ server: false, client: false });
+    if (!user?.isPlatformAdmin) return;
     let cancelled = false;
-    (async () => {
-      const serverRelevant = await touchesPath(serverHash, ['backend/', 'frontend/']);
-      const clientRelevant = (await Promise.all(clientHashes.map(h => touchesPath(h, ['client/'])))).some(Boolean);
-      if (!cancelled) setUpdateFlags({ server: serverRelevant, client: clientRelevant });
-    })();
-    return () => { cancelled = true; };
-  }, [latestSha, serverStatus?.gitHash, JSON.stringify((serverStatus?.sdrClients ?? []).map(c => c.gitHash))]);
+    const check = async () => {
+      try {
+        const info = await adminFetchUpdateStatus();
+        if (!cancelled) {
+          setLatestSha(info.remoteInfo?.sha || null);
+          setUpdateFlags({ server: !!info.updateAvailable && !!info.updateEnv?.supported, client: false });
+        }
+      } catch (_) {
+        if (!cancelled) {
+          setLatestSha(null);
+          setUpdateFlags({ server: false, client: false });
+        }
+      }
+    };
+    check();
+    const t = setInterval(check, 60 * 60 * 1000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [user]);
 
   // Count distinct live arrivals while paused, including keyword-only alerts.
   // Keep the source buffer and map live; a browser pause never stops reception.

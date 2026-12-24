@@ -43,7 +43,7 @@ clone into a new directory:
 
 ```bash
 cd ~
-git clone https://github.com/danielhickling/ALNZPagerMonitor.git pagermonitor
+git clone https://github.com/danielhickling/NZPagerMonitor.git pagermonitor
 cd ~/pagermonitor
 bash tests/alnz/run.sh
 ```

@@ -25,10 +25,10 @@ SQLite FTS5 maintenance and controlled upgrades.
 ## Repository and release history
 
 The private GitHub repository
-[danielhickling/ALNZPagerMonitor](https://github.com/danielhickling/ALNZPagerMonitor)
-is now the canonical development source. The repository slug and historical
-release filenames retain ALNZ for compatibility, but the project display name
-is NZ Pager Monitor. Builds 004 through 008 were
+[danielhickling/NZPagerMonitor](https://github.com/danielhickling/NZPagerMonitor)
+is now the canonical development source. The repository has been renamed to NZPagerMonitor. Historical release filenames
+and internal compatibility identifiers retain ALNZ, but the project display
+name is NZ Pager Monitor. Builds 004 through 008 were
 published as fast-forward commits with verified tree hashes. GitHub assigned
 new commit IDs, so the original distributed bundle commit IDs and local
 release tags do not necessarily match the remote commits.

@@ -17,9 +17,10 @@ receiver, Node.js backend, React web interface and SQLite storage while
 adding NZ-specific decoding and address handling.
 
 Formerly called ALNZ PagerMonitor, the project is now **NZ Pager Monitor**.
-Historical release filenames, the repository slug and internal compatibility
-identifiers may still contain ALNZ; existing installations do not need to be
-renamed or rebuilt to use the new display name.
+The canonical private repository is [NZPagerMonitor](https://github.com/danielhickling/NZPagerMonitor).
+Historical release filenames and internal compatibility identifiers may still
+contain ALNZ; existing installations do not need to be renamed or rebuilt
+to use the new display name.
 
 [Fresh Raspberry Pi setup](docs/alnz/FRESH_INSTALL.md) ·
 [Upgrade Build 007 to 008](docs/alnz/UPGRADE_008.md) ·

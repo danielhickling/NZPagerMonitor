@@ -37,7 +37,10 @@ export function isServerIntersection(message, countryCode) {
   const i=body.search(/[&/]/);
   if (i<0) return false;
   const left=body.slice(0,i).trim(), right=body.slice(i+1).trim();
-  return /^[\p{L}][\p{L}\p{M}'’ .-]*$/u.test(left) && /\s/.test(left) && !/^\d/.test(right);
+  // Keep even malformed highway-shaped junctions on the offline server;
+  // ordinary numbered and unit addresses are not intersections.
+  const highwayStart=/^(?:SH(?=\s|\d|$)|STATE\s+HIGHWAY(?=\s|\d|$))/i;
+  return ((/^[\p{L}][\p{L}\p{M}'’ .-]*$/u.test(left) && /\s/.test(left)) || highwayStart.test(left)) && !/^\d/.test(right);
 }
 // Unit addresses must stay on the server to retain the precision flag.
 export function isServerUnitAddress(message, countryCode) {

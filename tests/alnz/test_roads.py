@@ -105,7 +105,8 @@ class Roads(unittest.TestCase):
         db=self.make_db([
          section(1,10,'Alpha Road','LINESTRING (175.0 -37.001,175.0 -36.999)'),
          section(2,20,'Beta Street','LINESTRING (174.999 -37.0,175.0 -37.0)'),
-         section(3,30,'Gamma Road','LINESTRING (175.0 -37.0005,175.001 -37.0005)',loc='Neighbor')])
+         section(3,30,'Gamma Road','LINESTRING (175.0 -37.0005,175.001 -37.0005)',loc='Neighbor'),
+         section(4,40,'State Highway 30','LINESTRING (175.0 -36.9995,175.001 -36.9995)')])
         # Real JS parser and subprocess boundary with a synthetic read-only
         # LINZ fixture, never production addresses or pager messages.
         source=pathlib.Path(__file__).resolve().parents[2]/'backend'
@@ -123,8 +124,12 @@ class Roads(unittest.TestCase):
             js="""const p=require(process.argv[1]);
 (async()=>{
  const results=[];
- for (const suffix of ['BETA ST TEST SUBURB TEST CITY','BETA TEST SUBURB TEST CITY','GAMMA RD TEST SUBURB']) {
-  const text='EXAM1 RED 1 ; Flat/Unit: /ALPHA RD & '+suffix;
+ for (const address of [
+  'ALPHA RD & BETA ST TEST SUBURB TEST CITY','ALPHA RD & BETA TEST SUBURB TEST CITY',
+  'ALPHA RD & GAMMA RD TEST SUBURB','ALPHA RD & SH 30 TEST SUBURB TEST CITY',
+  'SH30 & ALPHA RD TEST SUBURB TEST CITY','ALPHA RD & SH 31 TEST SUBURB TEST CITY'
+ ]) {
+  const text='EXAM1 RED 1 ; Flat/Unit: /'+address;
   const l=p.parseLocation(text,'nz',null,'POCSAG1200');
   results.push(await p.geocodeAddress(l.candidates,'nz',text));
  }
@@ -132,12 +137,18 @@ class Roads(unittest.TestCase):
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """
             result=subprocess.run(['node','-e',js,str(utils/'parseLocation.js')],capture_output=True,text=True,check=True,timeout=15)
-            point,suffix,boundary=json.loads(result.stdout)
+            point,suffix,boundary,highway,reverse,missing=json.loads(result.stdout)
             self.assertEqual(point['provider'],'linz_road_intersection')
             self.assertAlmostEqual(point['lat'],-37.0)
             self.assertAlmostEqual(point['lng'],175.0)
             self.assertEqual(suffix['provider'],'linz_road_intersection_suffix')
             self.assertEqual(boundary['provider'],'linz_road_intersection_district')
+            self.assertEqual(highway['provider'],'linz_road_intersection')
+            self.assertAlmostEqual(highway['lat'],-36.9995)
+            self.assertAlmostEqual(highway['lng'],175.0)
+            self.assertAlmostEqual(reverse['lat'],highway['lat'])
+            self.assertAlmostEqual(reverse['lng'],highway['lng'])
+            self.assertIsNone(missing)
 
     def test_interior_cross_without_node(self):
         db=self.make_db([

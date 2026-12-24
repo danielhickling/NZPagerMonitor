@@ -83,3 +83,46 @@ test('unit parser is scoped to clean NZ POCSAG fields',()=>{
   assert.ok(!location.parseLocation(prefix+address,'nz',null,'POCSAG1200').candidates?.alnzPocsagUnit);
  }
 });
+
+test('numbered state highways on either side of a NZ POCSAG junction',()=>{
+ for (const [alias,canonical] of [
+   ['SH 30','STATE HIGHWAY 30'],['SH30','STATE HIGHWAY 30'],
+   ['STATE HIGHWAY 30','STATE HIGHWAY 30'],['sh 2a','STATE HIGHWAY 2A'],
+   ['SH1B','STATE HIGHWAY 1B']
+ ]) {
+   for (const separator of [' & ','/']) {
+     for (const roads of [['ALPHA ROAD',canonical],[canonical,'ALPHA ROAD']]) {
+       const left=roads[0]===canonical ? alias : 'ALPHA RD';
+       const right=roads[1]===canonical ? alias : 'ALPHA RD';
+       const text=prefix+'/'+left+separator+right+' EXAMPLE SUBURB';
+       const expected=[{roads,locality:'EXAMPLE SUBURB'}];
+       assert.ok(parser.isIntersectionPage(text));
+       assert.deepEqual(parser.parsePocsagIntersections(text),expected);
+       assert.deepEqual(location.parseLocation(text,'nz',null,'POCSAG1200').candidates.alnzPocsagIntersections,expected);
+       for (const [country,protocol] of [['nz','FLEX'],['au','POCSAG1200']]) {
+         assert.equal(location.parseLocation(text,country,null,protocol).candidates?.alnzPocsagIntersections,undefined);
+       }
+     }
+   }
+ }
+ assert.deepEqual(parser.parsePocsagIntersections(prefix+'/SH30 & SH 2A EXAMPLE SUBURB'),
+   [{roads:['STATE HIGHWAY 30','STATE HIGHWAY 2A'],locality:'EXAMPLE SUBURB'}]);
+});
+test('highway junctions require distinct explicit routes and a locality',()=>{
+ for (const address of [
+   '/ALPHA RD & SH30','/ALPHA RD & STATE HIGHWAY 30',
+   '/SH30 & STATE HIGHWAY 30 EXAMPLE SUBURB',
+   '/ALPHA RD & SH 30AA EXAMPLE SUBURB',
+   '/SH 0 & ALPHA RD EXAMPLE SUBURB',
+   '/ALPHA RD & SH ABC EXAMPLE SUBURB',
+   '/ALPHA RD & STATE HIGHWAY EXAMPLE SUBURB',
+   '/STATE HIGHWAY & ALPHA RD EXAMPLE SUBURB',
+   '/ALPHA RD & SH30 EXAMPLE SUBURB 123'
+ ]) {
+   assert.ok(parser.isIntersectionPage(prefix+address),address);
+   assert.deepEqual(parser.parsePocsagIntersections(prefix+address),[],address);
+ }
+ for (const address of ['/31 STATE HIGHWAY 30 EXAMPLE SUBURB','A /24 SH 30 EXAMPLE SUBURB','/3/63 SH30 EXAMPLE SUBURB']) {
+   assert.equal(parser.parsePocsagIntersections(prefix+address),null,address);
+ }
+});

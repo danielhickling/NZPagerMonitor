@@ -22,9 +22,16 @@ const cases = [
   const m={message,protocol:'POCSAG1200'};
   assert(isServerIntersection(m,'nz'));
   assert(isServerIntersection({...m,message:message.replace(' & ','/')},'nz'));
+  for (const address of [
+    '/SH30 & ALPHA RD EXAMPLE CITY','/ALPHA RD & SH 30 EXAMPLE CITY',
+    '/STATE HIGHWAY 30/ALPHA RD EXAMPLE CITY','/SH 2A & SH1B EXAMPLE CITY',
+    '/SH 30AA & ALPHA RD EXAMPLE CITY'
+  ]) {
+    assert(isServerIntersection({...m,message:'EXAM1 RED 1 ; Flat/Unit: '+address},'nz'));
+  }
   assert(!isServerIntersection(m,'au'));
   assert(!isServerIntersection({...m,protocol:'FLEX'},'nz'));
-  for(const address of ['/31 EXAMPLE AV SUBURB','A /24 EXAMPLE RD SUBURB','/3/63 EXAMPLE RD SUBURB']) {
+  for(const address of ['/31 EXAMPLE AV SUBURB','A /24 EXAMPLE RD SUBURB','/3/63 EXAMPLE RD SUBURB','/31 SH 30 EXAMPLE CITY','A /24 STATE HIGHWAY 30 EXAMPLE CITY']) {
     assert(!isServerIntersection({...m,message:'EXAM1 RED 1 ; Flat/Unit: '+address},'nz'));
   }
  }],

@@ -3,6 +3,11 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261224-011
+- Support explicit numbered state highways on either side of NZ POCSAG road intersections: SH 30, SH30, STATE HIGHWAY 30 and lettered routes.
+- Keep highway-shaped intersections on the offline server, retain exact locality and unique junction verification, and do not guess missing highway numbers. No LINZ reimport or DB migration is required.
+- Add parser, protocol-scope, frontend guard and end-to-end synthetic LINZ geometry tests. Existing FLEX/FENZ and ordinary numbered/flat/unit address parsing remain unchanged.
+
 ## 20261224-010
 - Native System Update and status bar now use only danielhickling/NZPagerMonitor/main. The backend checks Git using the service account, not a browser-side upstream GitHub request.
 - Guarded one-time migration into a canonical NZ checkout with the old installation preserved, and staged native fast-forward updates with SQLite backups and startup commit verification.

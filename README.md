@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261224--010-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261224--011-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261224-010** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261224-011** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,16 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 011: numbered state-highway intersections
+
+NZ POCSAG intersection messages now recognise explicit numbered state
+highways, such as `SH 30`, `SH30`, `STATE HIGHWAY 30` and lettered routes
+such as `SH 2A`. Either road can be a numbered highway, with the original
+reported locality retained. The existing LINZ junction geometry and
+ambiguity checks are unchanged. Ordinary numbered/unit addresses and
+FLEX/FENZ are unaffected. If already migrated to NZ Git, install through
+Admin → System → Update; otherwise follow the one-time migration guide.
 
 ## Build 010: NZ Git updates
 
@@ -124,23 +134,12 @@ RTL-SDR receivers → rtl_fm → multimon-ng → Node.js / SQLite
                                          WebSocket → web dashboard
 ```
 
-The commissioned NZ receiver example uses:
-
-| Component | Configuration |
-| --- | --- |
-| Hardware | Raspberry Pi 5 (8 GB), two RTL-SDR USB receivers |
-| Operating system | Debian 13 (trixie), arm64 |
-| Receiver frequencies | 157.925 MHz and 157.950 MHz |
-| Decoder | multimon-ng 1.3.1 with FLEX_NEXT available |
-| Demodulation | FM, 22,050 samples/s |
-| Runtime | Node.js 20, npm, Python 3, SQLite |
-| Frontend | React / Vite |
-| Service | systemd, running as a normal non-root service user |
-
-Configure each receiver by its own unique USB serial; dongle indexes can
-change after reconnecting. Use a suitable VHF antenna. Gain and PPM are
-site-specific settings to be tuned by decode quality. Do not enable
-both FLEX and FLEX_NEXT for the same stream.
+The application supports a Linux host with an RTL-SDR receiver, a compatible
+multimon-ng build, Node.js, Python and SQLite. The browser interface uses
+React and Vite. Choose appropriate receiver and decoder settings for your
+authorised local service; installation-specific tuning and hardware
+identifiers should be kept in private configuration. The native deployment
+runs under systemd as a non-root service user.
 
 ## Installation and updates
 
@@ -180,11 +179,8 @@ resolution, unit/property fallback, SQLite FTS5 maintenance, map accuracy
 and grouping, feed pause and CAPCODE entry. See
 [test results](docs/alnz/TEST_RESULTS.txt).
 
-Build 008 was successfully installed on the existing Raspberry Pi 5 after
-the regression suite and Vite build passed and the service health check
-succeeded. This confirms the controlled upgrade, not a fresh end-to-end
-installation, RF coverage guarantee or independently validated dispatch
-system.
+The regression tests confirm synthetic source behaviour, not an independently
+validated dispatch system. Commission each deployment privately before use.
 
 ## Documentation
 

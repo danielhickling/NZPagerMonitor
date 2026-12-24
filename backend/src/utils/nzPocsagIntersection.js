@@ -15,10 +15,18 @@ const TYPES = {
 };
 const DIRECTIONS = { N:'NORTH', S:'SOUTH', E:'EAST', W:'WEST', NORTH:'NORTH', SOUTH:'SOUTH', EAST:'EAST', WEST:'WEST' };
 const names = /^[\p{L}][\p{L}\p{M}'’ .-]*$/u;
+// Keep route numbers explicit; do not treat a house number as a highway.
+const highway = /^(?:SH\s*|STATE\s+HIGHWAY\s+)([1-9]\d{0,2}[A-Z]?)$/i;
+const highwayStart = /^(?:SH(?=\s|\d|$)|STATE\s+HIGHWAY(?=\s|\d|$))/i;
 function tidy(s) { return s.trim().replace(/\s+/g,' '); }
 function canonicalRoad(text) {
-  if (text.length>120 || !names.test(text)) return null;
-  const words = tidy(text).toUpperCase().split(' ');
+  if (text.length>120) return null;
+  const clean = tidy(text).toUpperCase();
+  const route = highway.exec(clean);
+  if (route) return 'STATE HIGHWAY ' + route[1];
+  if (highwayStart.test(clean)) return null;
+  if (!names.test(text)) return null;
+  const words = clean.split(' ');
   const direction = words.length >= 3 && DIRECTIONS[words.at(-1)] && TYPES[words.at(-2)] ? DIRECTIONS[words.pop()] : '';
   const type = TYPES[words.pop()];
   if (!words.length || !type) return null;
@@ -32,7 +40,7 @@ function isIntersectionPage(text) {
   const i=body.search(/[&/]/);
   if (i<0) return false;
   const left=body.slice(0,i).trim(), right=body.slice(i+1).trim();
-  return /^[\p{L}][\p{L}\p{M}'’ .-]*$/u.test(left) && /\s/.test(left) && !/^\d/.test(right);
+  return ((names.test(left) && /\s/.test(left)) || highwayStart.test(left)) && !/^\d/.test(right);
 }
 function parsePocsagIntersections(text) {
   const source=String(text || '');
@@ -52,7 +60,7 @@ function parsePocsagIntersections(text) {
   const parts=right.split(' ');
   const candidates=[];
   let sawSuffix=Boolean(canonicalRoad(right));
-  for (let i=2;i<parts.length;i++) {
+  for (let i=1;i<parts.length;i++) {
     const second=canonicalRoad(parts.slice(0,i).join(' '));
     if (second) sawSuffix=true;
     const locality=parts.slice(i).join(' ').toUpperCase();
@@ -62,7 +70,7 @@ function parsePocsagIntersections(text) {
   }
   // A missing suffix is not permission to guess a street. Send bounded
   // stem/locality splits for exact road-name and junction validation in LINZ.
-  if (sawSuffix) return candidates;
+  if (sawSuffix || highwayStart.test(right)) return candidates;
   for (let i=1;i<parts.length;i++) {
     const stem=parts.slice(0,i).join(' ').toUpperCase();
     const locality=parts.slice(i).join(' ').toUpperCase();

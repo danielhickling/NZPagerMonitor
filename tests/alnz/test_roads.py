@@ -54,10 +54,58 @@ class Roads(unittest.TestCase):
         self.assertEqual(lookup_candidates(db,[good,second])['status'],'ambiguous')
         self.assertEqual(lookup_candidates(db,[good,{}])['status'],'unsupported_format')
 
+    def test_missing_suffix_unique(self):
+        db=self.make_db([
+         section(1,10,'Alpha Highway','LINESTRING (175.0 -37.001,175.0 -36.999)'),
+         section(2,20,'Beta Road','LINESTRING (174.999 -37.0,175.0 -37.0)'),
+         section(3,30,'Beta Street','LINESTRING (174.998 -37.01,174.999 -37.01)')])
+        c={'roads':['Alpha Hwy','Beta'],'locality':LOC,'missingSuffix':True}
+        r=lookup_candidates(db,[c])
+        self.assertEqual(r['provider'],'linz_road_intersection_suffix')
+        self.assertAlmostEqual(r['lng'],175.0)
+        self.assertIn('BETA ROAD',r['query'])
+        self.assertEqual(lookup_candidates(db,[{**c,'locality':'WRONG CITY'}])['status'],'not_found')
+        self.assertEqual(lookup_candidates(db,[{**c,'roads':['Alpha Hwy','Bet']}])['status'],'not_found')
+    def test_missing_suffix_ambiguous(self):
+        db=self.make_db([
+         section(1,10,'Alpha Highway','LINESTRING (175.0 -37.001,175.0 -36.999)'),
+         section(2,20,'Beta Road','LINESTRING (174.999 -37.0,175.0 -37.0)'),
+         section(3,30,'Beta Street','LINESTRING (174.999 -37.0005,175.0 -37.0005)')])
+        c={'roads':['Alpha Hwy','Beta'],'locality':LOC,'missingSuffix':True}
+        self.assertEqual(lookup_candidates(db,[c])['status'],'ambiguous')
+    def test_boundary_fallback(self):
+        db=self.make_db([
+         section(1,10,'Alpha Road','LINESTRING (175.0 -37.002,175.0 -37.0004)'),
+         section(2,10,'Alpha Road','LINESTRING (175.0 -37.0004,175.0 -36.999)',loc='Neighbor'),
+         section(3,20,'Beta Street','LINESTRING (174.999 -37.0,175.0 -37.0)',loc='Neighbor')])
+        c={'roads':['Alpha Rd','Beta St'],'locality':'TEST SUBURB'}
+        self.assertEqual(lookup(db,c['roads'],c['locality'])['status'],'not_found')
+        r=lookup_candidates(db,[c])
+        self.assertEqual(r['provider'],'linz_road_intersection_district')
+        self.assertAlmostEqual(r['lat'],-37.0)
+        self.assertLess(r['locality_distance_m'],50)
+        self.assertEqual(lookup_candidates(db,[{**c,'locality':'WRONG CITY'}])['status'],'not_found')
+        # Do not stack missing-suffix and district fallbacks.
+        self.assertEqual(lookup_candidates(db,[{**c,'roads':['Alpha Rd','Beta'],'missingSuffix':True}])['status'],'not_found')
+    def test_boundary_far_and_ambiguous(self):
+        a=section(1,10,'Alpha Road','LINESTRING (175.0 -37.02,175.0 -37.01)')
+        b=section(2,10,'Alpha Road','LINESTRING (175.0 -37.01,175.0 -36.999)',loc='Neighbor')
+        c=section(3,20,'Beta Street','LINESTRING (174.999 -37.0,175.0 -37.0)',loc='Neighbor')
+        q={'roads':['Alpha Rd','Beta St'],'locality':'TEST SUBURB'}
+        self.assertEqual(lookup_candidates(self.make_db([a,b,c]),[q])['status'],'not_found')
+        a[0]='LINESTRING (175.0 -37.002,175.0 -37.0004)'
+        b[0]='LINESTRING (175.0 -37.0004,175.0 -36.999)'
+        d=section(4,20,'Beta Street','LINESTRING (174.999 -36.9995,175.0 -36.9995)',loc='Neighbor')
+        self.assertEqual(lookup_candidates(self.make_db([a,b,c,d]),[q])['status'],'ambiguous')
+        e=section(5,50,'Alpha Road','LINESTRING (176.0 -37.002,176.0 -37.0)')
+        e[-2]='Other District'
+        self.assertEqual(lookup_candidates(self.make_db([a,b,c,e]),[q])['status'],'ambiguous')
+
     def test_pocsag_node_to_offline_geometry(self):
         db=self.make_db([
          section(1,10,'Alpha Road','LINESTRING (175.0 -37.001,175.0 -36.999)'),
-         section(2,20,'Beta Street','LINESTRING (174.999 -37.0,175.0 -37.0)')])
+         section(2,20,'Beta Street','LINESTRING (174.999 -37.0,175.0 -37.0)'),
+         section(3,30,'Gamma Road','LINESTRING (175.0 -37.0005,175.001 -37.0005)',loc='Neighbor')])
         # Real JS parser and subprocess boundary with a synthetic read-only
         # LINZ fixture, never production addresses or pager messages.
         source=pathlib.Path(__file__).resolve().parents[2]/'backend'
@@ -73,15 +121,23 @@ class Roads(unittest.TestCase):
                 shutil.copyfile(source/'data/linz'/name,linz/name)
             shutil.copyfile(db,linz/'nz_road_sections.db')
             js="""const p=require(process.argv[1]);
-const text='EXAM1 RED 1 ; Flat/Unit: /ALPHA RD & BETA ST TEST SUBURB TEST CITY';
-const l=p.parseLocation(text,'nz',null,'POCSAG1200');
-p.geocodeAddress(l.candidates,'nz',text).then(r=>console.log(JSON.stringify(r)));
+(async()=>{
+ const results=[];
+ for (const suffix of ['BETA ST TEST SUBURB TEST CITY','BETA TEST SUBURB TEST CITY','GAMMA RD TEST SUBURB']) {
+  const text='EXAM1 RED 1 ; Flat/Unit: /ALPHA RD & '+suffix;
+  const l=p.parseLocation(text,'nz',null,'POCSAG1200');
+  results.push(await p.geocodeAddress(l.candidates,'nz',text));
+ }
+ console.log(JSON.stringify(results));
+})().catch(e=>{console.error(e);process.exitCode=1;});
 """
             result=subprocess.run(['node','-e',js,str(utils/'parseLocation.js')],capture_output=True,text=True,check=True,timeout=15)
-            point=json.loads(result.stdout)
+            point,suffix,boundary=json.loads(result.stdout)
             self.assertEqual(point['provider'],'linz_road_intersection')
             self.assertAlmostEqual(point['lat'],-37.0)
             self.assertAlmostEqual(point['lng'],175.0)
+            self.assertEqual(suffix['provider'],'linz_road_intersection_suffix')
+            self.assertEqual(boundary['provider'],'linz_road_intersection_district')
 
     def test_interior_cross_without_node(self):
         db=self.make_db([

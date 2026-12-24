@@ -19,7 +19,7 @@ function drain() {
           const r = JSON.parse(stdout);
           if (r.status === 'matched' && Number.isFinite(r.lat) && Number.isFinite(r.lng) && Math.abs(r.lat) <= 90 && Math.abs(r.lng) <= 180) {
             result = intersection
-              ? {lat:r.lat, lng:r.lng, query:r.query, display:r.display, provider:'linz_road_intersection'}
+              ? {lat:r.lat, lng:r.lng, query:r.query, display:r.display, provider:r.provider === 'linz_road_intersection_suffix' || r.provider === 'linz_road_intersection_district' ? r.provider : 'linz_road_intersection'}
               : {lat:r.lat, lng:r.lng, query:r.address, display:r.address, provider:'linz'};
           }
         } catch (_) {}

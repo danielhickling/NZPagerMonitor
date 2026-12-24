@@ -1,5 +1,11 @@
 # ALNZ changes
 
+## 20261224-007
+- For NZ POCSAG junction messages with an omitted second street suffix, resolve exact stem-plus-known-type candidates within the reported locality, requiring a single geometrically verified intersection. Never combine suffix inference and broader-locality fallback.
+- When explicit road names have no exact locality match, infer a single district from the named road sections tagged with the reported locality. Accept only a unique district-level junction within 500 m of such a section.
+- Distinguish suffix and district results in the offline provider field. Original FENZ/FLEX and numbered POCSAG geocoding remain unchanged.
+- Backend-only guarded upgrade from Build 006; existing LINZ indexes and message data retained.
+
 ## 20261224-006
 - Separate NZ POCSAG intersection parser for unnumbered Flat/Unit fields with two named roads separated by ampersand or slash. Repair only the observed S/ST joined to CHRISTCHURCH CENTRAL; do not infer other missing suffixes.
 - Resolve all plausible road/locality splits through the existing offline LINZ road geometry; reject ambiguous results. No numbered/unit address, FLEX or FENZ fallback changes.

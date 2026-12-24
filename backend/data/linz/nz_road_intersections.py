@@ -244,34 +244,113 @@ def lookup(db,roads,locality):
     label=' / '.join(roads)+' '+locality
     return {'status':'matched','lat':lat,'lng':lng,'query':label,'display':label,'provider':'linz_road_intersection'}
 
+# Only the POCSAG junction candidate resolver uses these fallbacks.
+# Keep the existing strict lookup used by FLEX/FENZ unchanged.
+POCSAG_SUFFIXES = (
+    'ROAD','STREET','AVENUE','DRIVE','LANE','PLACE','CRESCENT','TERRACE',
+    'COURT','WAY','HIGHWAY','BOULEVARD','CLOSE','GROVE','PARADE','SQUARE',
+    'CIRCLE','MOTORWAY','EXPRESSWAY','RISE','TRACK','WALK','QUAY',
+    'ESPLANADE','MEWS','LOOP','GLADE','LINE'
+)
+LOCALITY_BOUNDARY_M = 500
+
+def select_unique(results):
+    match = None
+    for result in results:
+        if result['status']=='matched':
+            if match is not None: return {'status':'ambiguous'}
+            match=result
+        elif result['status']!='not_found':
+            return result
+    return match or {'status':'not_found'}
+
+def lookup_missing_suffix(db, roads, locality):
+    # Exact stem plus a recognized suffix only; never edit the stem or guess
+    # the locality. The candidate must physically intersect the first road.
+    keys=sorted({name_key(roads[1]+' '+suffix) for suffix in POCSAG_SUFFIXES})
+    loc=norm(locality)
+    try:
+        with sqlite3.connect(Path(db).resolve().as_uri()+'?mode=ro',uri=True) as con:
+            if con.execute("SELECT value FROM metadata WHERE key='schema_version'").fetchone()!=('1',):
+                return {'status':'unsupported_index'}
+            sql='SELECT n.name,s.suburb,s.city,s.district FROM road_names n JOIN sections s ON s.section_id=n.section_id WHERE n.name IN ('+','.join('?' for _ in keys)+')'
+            names={name for name,suburb,city,district in con.execute(sql,keys)
+                   if name!=name_key(roads[0]) and loc in localities(suburb,city,district)}
+    except (sqlite3.Error,OSError,ValueError):
+        return {'status':'index_unavailable'}
+    if len(names)>8: return {'status':'ambiguous'}
+    result=select_unique(lookup(db,[roads[0],name],locality) for name in sorted(names))
+    if result['status']=='matched': result['provider']='linz_road_intersection_suffix'
+    return result
+
+def distance_to_line_m(point,line):
+    sx=111320*math.cos(math.radians(point[1])); sy=110574
+    best=math.inf
+    for a,b in zip(line,line[1:]):
+        x=(a[0]-point[0])*sx; y=(a[1]-point[1])*sy
+        dx=(b[0]-a[0])*sx; dy=(b[1]-a[1])*sy
+        length2=dx*dx+dy*dy
+        t=max(0,min(1,-(x*dx+y*dy)/length2)) if length2 else 0
+        best=min(best,math.hypot(x+t*dx,y+t*dy))
+    return best
+
+def lookup_boundary(db,roads,locality):
+    # Derive the district from sections of the named roads in the reported
+    # locality. Never drop locality constraints or search nationwide.
+    loc=norm(locality)
+    keys=[name_key(r) for r in roads]
+    try:
+        with sqlite3.connect(Path(db).resolve().as_uri()+'?mode=ro',uri=True) as con:
+            rows=con.execute('SELECT s.suburb,s.city,s.district,s.geometry FROM road_names n JOIN sections s ON s.section_id=n.section_id WHERE n.name IN (?,?)',keys)
+            evidence=[]; districts={}
+            for suburb,city,district,geom in rows:
+                if not district or loc not in localities(suburb,city,district): continue
+                districts[norm(district)]=district
+                evidence.append(json.loads(geom))
+                if len(evidence)>2*MAX_SECTIONS or len(districts)>1: return {'status':'ambiguous'}
+    except (sqlite3.Error,OSError,ValueError):
+        return {'status':'index_unavailable'}
+    if len(districts)!=1 or loc in districts: return {'status':'not_found'}
+    district=next(iter(districts.values()))
+    result=lookup(db,roads,district)
+    if result['status']!='matched': return result
+    point=(result['lng'],result['lat'])
+    distance=min((distance_to_line_m(point,line) for lines in evidence for line in lines),default=math.inf)
+    if distance>LOCALITY_BOUNDARY_M: return {'status':'not_found'}
+    label=result['query']+' (reported locality: '+locality+')'
+    return {**result,'query':label,'display':label,'provider':'linz_road_intersection_district',
+            'locality_distance_m':round(distance,1)}
+
 def lookup_candidates(db, candidates):
-    """Validate all plausible road/locality splits; never pick an arbitrary
-    result when more than one interpretation or geometry matches."""
+    """Exact results first. Only POCSAG gets bounded suffix/boundary fallbacks.
+    Never pick an arbitrary result among multiple plausible junctions."""
     if not isinstance(candidates,list) or not 1<=len(candidates)<=6:
         return {'status':'unsupported_format'}
     seen=set()
-    matches=[]
+    validated=[]
     for candidate in candidates:
         if not isinstance(candidate,dict):
             return {'status':'unsupported_format'}
         roads=candidate.get('roads')
         locality=candidate.get('locality')
+        missing=candidate.get('missingSuffix',False)
         if (not isinstance(roads,list) or len(roads)!=2
                 or any(not isinstance(x,str) or not 1<=len(x)<=120 for x in roads)
-                or not isinstance(locality,str) or not 1<=len(locality)<=120):
+                or not isinstance(locality,str) or not 1<=len(locality)<=120
+                or not isinstance(missing,bool)):
             return {'status':'unsupported_format'}
-        key=(tuple(sorted(name_key(r) for r in roads)), norm(locality))
-        if key in seen:
-            continue
+        keys=tuple(name_key(r) for r in roads)
+        if not all(keys) or not norm(locality): return {'status':'unsupported_format'}
+        key=(keys if missing else tuple(sorted(keys)),norm(locality),missing)
+        if key in seen: continue
         seen.add(key)
-        result=lookup(db,roads,locality)
-        if result['status']=='matched':
-            matches.append(result)
-            if len(matches)>1:
-                return {'status':'ambiguous'}
-        elif result['status']!='not_found':
-            return result
-    return matches[0] if matches else {'status':'not_found'}
+        validated.append((roads,locality,missing))
+    explicit=[(roads,locality) for roads,locality,missing in validated if not missing]
+    if explicit:
+        result=select_unique(lookup(db,roads,locality) for roads,locality in explicit)
+        if result['status']!='not_found': return result
+        return select_unique(lookup_boundary(db,roads,locality) for roads,locality in explicit)
+    return select_unique(lookup_missing_suffix(db,roads,locality) for roads,locality,_ in validated)
 
 
 def main():

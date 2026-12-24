@@ -22,11 +22,19 @@ test('repair only observed joined Christchurch Central suffix',()=>{
  for(const txt of [joined,joined.replace('SCHRISTCHURCH','STCHRISTCHURCH'),joined.replace('SCHRISTCHURCH','ST CHRISTCHURCH')]) {
    assert.deepEqual(parser.parsePocsagIntersections(txt),expected);
  }
- assert.deepEqual(parser.parsePocsagIntersections(joined.replace('SCHRISTCHURCH','SOTHER')),[]);
+ assert.ok(parser.parsePocsagIntersections(joined.replace('SCHRISTCHURCH','SOTHER')).every(c=>c.missingSuffix===true));
 });
 test('possible street/locality splits are sent for exact validation, not guessed',()=>{
  const c=parser.parsePocsagIntersections(prefix+'/ALPHA RD & BETA ST ST HELIERS');
  assert.deepEqual(c.map(x=>x.locality),['ST HELIERS','HELIERS']);
+});
+test('missing second road suffix is passed to LINZ as bounded stem candidates',()=>{
+ const candidates=parser.parsePocsagIntersections(prefix+'/ALPHA HWY & BETA EXAMPLE CENTRAL');
+ assert.deepEqual(candidates,[
+   {roads:['ALPHA HIGHWAY','BETA'],locality:'EXAMPLE CENTRAL',missingSuffix:true},
+   {roads:['ALPHA HIGHWAY','BETA EXAMPLE'],locality:'CENTRAL',missingSuffix:true}
+ ]);
+ assert.deepEqual(location.parseLocation(prefix+'/ALPHA HWY & BETA EXAMPLE CENTRAL','nz',null,'POCSAG1200').candidates.alnzPocsagIntersections,candidates);
 });
 test('reject incomplete, duplicate, corrupted and multiple street forms',()=>{
  for (const txt of [

@@ -51,11 +51,23 @@ function parsePocsagIntersections(text) {
   if (right.length>245) return [];
   const parts=right.split(' ');
   const candidates=[];
+  let sawSuffix=Boolean(canonicalRoad(right));
   for (let i=2;i<parts.length;i++) {
     const second=canonicalRoad(parts.slice(0,i).join(' '));
+    if (second) sawSuffix=true;
     const locality=parts.slice(i).join(' ').toUpperCase();
     if (!second || first===second || !names.test(locality) || locality.length>120) continue;
     candidates.push({roads:[first,second],locality});
+    if (candidates.length>6) return [];
+  }
+  // A missing suffix is not permission to guess a street. Send bounded
+  // stem/locality splits for exact road-name and junction validation in LINZ.
+  if (sawSuffix) return candidates;
+  for (let i=1;i<parts.length;i++) {
+    const stem=parts.slice(0,i).join(' ').toUpperCase();
+    const locality=parts.slice(i).join(' ').toUpperCase();
+    if (!names.test(stem) || !names.test(locality) || stem.length>120 || locality.length>120) continue;
+    candidates.push({roads:[first,stem],locality,missingSuffix:true});
     if (candidates.length>6) return [];
   }
   return candidates;

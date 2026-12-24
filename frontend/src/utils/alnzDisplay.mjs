@@ -39,6 +39,16 @@ export function isServerIntersection(message, countryCode) {
   const left=body.slice(0,i).trim(), right=body.slice(i+1).trim();
   return /^[\p{L}][\p{L}\p{M}'’ .-]*$/u.test(left) && /\s/.test(left) && !/^\d/.test(right);
 }
+// Unit addresses must stay on the server to retain the precision flag.
+export function isServerUnitAddress(message, countryCode) {
+  return String(countryCode).toLowerCase() === 'nz' &&
+    /^POCSAG(?:512|1200|2400)?$/i.test(String(message.protocol || '')) &&
+    /\bFlat\s*\/\s*Unit\s*:\s*\/?\s*[A-Z0-9]{1,12}\s*\/\s*\d+[A-Z]?\s+/i.test(String(message.message || ''));
+}
+export function approximateLocationLabel(message) {
+  return /^POCSAG(?:512|1200|2400)?$/i.test(String(message.protocol || ''))
+    ? 'Approximate property location' : 'Approximate street reference';
+}
 export function hasCoordinates(m) {
   return m.lat != null && m.lng != null && m.lat !== '' && m.lng !== '' &&
     Number.isFinite(Number(m.lat)) && Number.isFinite(Number(m.lng)) &&

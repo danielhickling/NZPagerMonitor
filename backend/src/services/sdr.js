@@ -673,7 +673,7 @@ function handleLine(line, sourceId = 'sdr') {
             (String(parsed.protocol).toUpperCase() === 'FLEX' || /^POCSAG(?:512|1200|2400)?$/i.test(String(parsed.protocol))) &&
             String(getSetting('site_settings', {}).geocodeCountry).toLowerCase() === 'nz') {
           const revised = parseLocation(parsed.message, 'nz', null, parsed.protocol);
-          if (String(parsed.protocol).toUpperCase() === 'FLEX' || revised.candidates?.alnzPocsagIntersections) geocodeAddress(revised.candidates || [], 'nz', parsed.message, null)
+          if (String(parsed.protocol).toUpperCase() === 'FLEX' || revised.candidates?.alnzPocsagIntersections || revised.candidates?.alnzPocsagUnit) geocodeAddress(revised.candidates || [], 'nz', parsed.message, null)
             .then(result => {
               if (!result) return;
               const patch = require('./database').saveResolvedLocation(id, parsed.message, result);

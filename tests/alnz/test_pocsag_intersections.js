@@ -45,7 +45,7 @@ test('reject incomplete, duplicate, corrupted and multiple street forms',()=>{
    prefix+'/ALPHA ST & BETA ST EXAMPLE CENTRAL 123'
  ]) assert.deepEqual(parser.parsePocsagIntersections(txt),[],txt);
 });
-test('numbered and unit-address paths unchanged; only NZ POCSAG gets new metadata',()=>{
+test('numbered and unit-address paths remain distinct from intersection metadata',()=>{
  for(const txt of [prefix+'/31 EXAMPLE AV SUBURB',prefix+'A /24 EXAMPLE RD SUBURB',prefix+'/3/63 EXAMPLE RD SUBURB']) {
    assert.equal(parser.parsePocsagIntersections(txt),null);
    assert.equal(location.parseLocation(txt,'nz',null,'POCSAG1200').candidates?.alnzPocsagIntersections,undefined);
@@ -68,4 +68,18 @@ test('NZ geocoder delegates intersection directly to offline resolver',async()=>
    nz.geocodeNZIntersection=async()=>null;
    assert.equal(await location.geocodeAddress(loc.candidates,'nz',joined),null);
  }finally{nz.geocodeNZIntersection=original;}
+});
+
+test('unit parser is scoped to clean NZ POCSAG fields',()=>{
+ for(const address of ['25 /1228 ALPHA ST EXAMPLE SUBURB','A /24 ALPHA ST EXAMPLE SUBURB','/3/63 ALPHA ST EXAMPLE SUBURB']){
+  const text=prefix+address;
+  const q=location.parseLocation(text,'nz',null,'POCSAG1200').candidates;
+  assert.equal(q.alnzPocsagUnit,true);
+  assert.equal(q.alnzPocsagIntersections,undefined);
+  assert.ok(!location.parseLocation(text,'au',null,'POCSAG1200').candidates?.alnzPocsagUnit);
+  assert.ok(!location.parseLocation(text,'nz',null,'FLEX').candidates?.alnzPocsagUnit);
+ }
+ for(const address of ['/31 ALPHA ST EXAMPLE SUBURB','A /24 ALPHA ST EXAMPLE SUBURB <NUL>','A/24-26 ALPHA ST EXAMPLE SUBURB','/3/63/6 ALPHA ST EXAMPLE SUBURB']){
+  assert.ok(!location.parseLocation(prefix+address,'nz',null,'POCSAG1200').candidates?.alnzPocsagUnit);
+ }
 });

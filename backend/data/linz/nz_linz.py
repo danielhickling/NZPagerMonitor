@@ -128,6 +128,21 @@ def lookup(db, address):
     if len(matches)==1: return {'status':'matched',**next(iter(matches.values()))}
     return {'status':'ambiguous' if matches else 'not_found','match_count':len(matches)}
 
+def lookup_pocsag_unit(db, address):
+    """POCSAG-only parent property reference; never override an ambiguous unit."""
+    query = re.sub(r'(?:^| )NEW ZEALAND$', '', norm(address)).strip().lstrip('/')
+    unit = re.fullmatch(r'[A-Z0-9]{1,12}/(\d+[A-Z]? +[^/]+)', query)
+    if not unit:
+        return {'status':'unsupported_format'}
+    exact = lookup(db, query)
+    if exact['status'] != 'not_found':
+        return exact
+    base = lookup(db, unit.group(1))
+    if base['status'] == 'matched':
+        return {**base, 'provider':'linz_unit_reference'}
+    return base
+
+
 def main():
     ap=argparse.ArgumentParser(); sub=ap.add_subparsers(dest='cmd',required=True)
     b=sub.add_parser('build'); b.add_argument('archive'); b.add_argument('database'); b.add_argument('--replace',action='store_true')

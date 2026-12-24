@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { getCountryCenter } from '../utils/countryCenters.js';
 import { regijaColor } from '../utils/gasilskeRegije.js';
 import repeatersSI from '../data/repeaters.si.json';
-import { mapModeOptions, mapAgeOptions, readPreference, writePreference, visibleLocations, mergeLocations, hasCoordinates, isServerIntersection } from '../utils/alnzDisplay.mjs';
+import { mapModeOptions, mapAgeOptions, readPreference, writePreference, visibleLocations, mergeLocations, hasCoordinates, isServerIntersection, isServerUnitAddress, approximateLocationLabel } from '../utils/alnzDisplay.mjs';
 
 const TILE_URL  = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -327,7 +327,7 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
       return `<div style="padding:6px 0;border-top:1px solid #ffffff22;">
         <strong style="color:${color}">${escapeHtml(label)}</strong>
         <span style="color:#888;font-size:0.68rem"> · ${escapeHtml(msg.capcode)} · ${escapeHtml(fmtTime(msg.timestamp, locale, hour12))}</span>
-        ${msg.location_approximate ? '<div style="color:#f59e0b;font-weight:700">Approximate street reference — not the incident address</div>' : ''}
+        ${msg.location_approximate ? '<div style="color:#f59e0b;font-weight:700">' + approximateLocationLabel(msg) + ' — exact incident location unverified</div>' : ''}
         <div style="margin-top:2px;word-break:break-word">${escapeHtml(msg.message || t('mapView.noText'))}</div>
         <button onclick="window.__pmDeleteLocation(${Number(msg.id)})" style="margin-top:4px;padding:2px 8px;font-size:0.7rem;font-family:monospace;cursor:pointer;border-radius:4px;border:1px solid #ff444466;background:transparent;color:#ff6666;">${t('mapView.deleteLocation')}</button>
       </div>`;
@@ -490,7 +490,7 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
       if (String(geocodeCountry).toLowerCase() === 'nz' && String(msg.protocol).toUpperCase().startsWith('FLEX')) return;
 
       // Keep NZ ambulance junctions in the offline server resolver as well.
-      if (isServerIntersection(msg, geocodeCountry)) return;
+      if (isServerIntersection(msg, geocodeCountry) || isServerUnitAddress(msg, geocodeCountry)) return;
 
       // Try to parse an address from the message text
       const loc = parseLocation(msg.message || '', geocodeCountry);

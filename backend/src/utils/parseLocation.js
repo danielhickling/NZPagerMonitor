@@ -703,6 +703,18 @@ function parseLocation(text, countryCode = 'si', homeHint = null, protocol = nul
     }
   }
 
+  // Exact unit number first, then a property reference if LINZ has no
+  // individual unit. Keep numbered addresses, FENZ and other countries intact.
+  if (String(countryCode).toLowerCase() === 'nz' && /^POCSAG(?:512|1200|2400)?$/i.test(String(protocol || ''))) {
+    const unit = /\bFlat\s*\/\s*Unit\s*:\s*\/?\s*([A-Z0-9]{1,12})\s*\/\s*(\d+[A-Z]?)\s+([\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’., -]{0,240})$/iu.exec(text);
+    if (unit && !/[\x00-\x1f\x7f\uFFFD]/.test(text)) {
+      const query = unit[1] + '/' + unit[2] + ' ' + unit[3].trim() + ', New Zealand';
+      const candidates = [query];
+      Object.defineProperty(candidates, 'alnzPocsagUnit', {value:true});
+      return {lat:null, lng:null, candidates};
+    }
+  }
+
   // NZ POCSAG address normalisation - Revision 001
   if (
     countryCode === 'nz' &&
@@ -850,7 +862,7 @@ async function geocodeAddress(candidates, countryCode = 'si', originalText = nul
     if (Array.isArray(candidates) && candidates.alnzPocsagIntersections) {
       return require('./nzLinzGeocode').geocodeNZIntersection(candidates.alnzPocsagIntersections);
     }
-    return require('./nzLinzGeocode').geocodeNZ(candidates);
+    return require('./nzLinzGeocode').geocodeNZ(candidates, Boolean(candidates?.alnzPocsagUnit));
   }
   const country = COUNTRY_NAMES[countryCode] || countryCode;
 

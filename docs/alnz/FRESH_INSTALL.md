@@ -1,6 +1,6 @@
 # ALNZ PagerMonitor — fresh installation (development instructions)
 
-Release: ALNZ_PagerMonitor_20261224-007. Upstream application: 2.5.0.
+Release: ALNZ_PagerMonitor_20261224-008. Upstream application: 2.5.0.
 Target: a **new** Raspberry Pi (Debian 13 arm64 / Pi 5), configured separately
 from the working receiver. Commands are a manual installation guide, not a
 verified end-to-end installer. Only source-level regression checks have run.
@@ -43,7 +43,7 @@ From the Pi home directory, create a new Git checkout:
 
 ```bash
 cd ~
-git clone ALNZ_PagerMonitor_20261224-007.bundle pagermonitor
+git clone ALNZ_PagerMonitor_20261224-008.bundle pagermonitor
 cd ~/pagermonitor
 git checkout main
 git log -2 --oneline

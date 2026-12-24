@@ -1,9 +1,9 @@
 'use strict';
 
 function saveResolvedLocation(db, id, expectedMessage, result) {
-  const approximate = result.provider === 'linz_road_reference' ? 1 : 0;
+  const approximate = ['linz_road_reference','linz_unit_reference'].includes(result.provider) ? 1 : 0;
   // Do not revive deleted/edited messages or replace a precise/manual pin
-  // with an approximate street reference.
+  // with an approximate location reference.
   const changed = db.prepare(`
     UPDATE messages SET lat=?, lng=?, location_approximate=?
     WHERE id=? AND message IS ?
@@ -13,7 +13,7 @@ function saveResolvedLocation(db, id, expectedMessage, result) {
 }
 
 function updateDecodedMessage(db, id, message, raw) {
-  // A revised text must not retain a street-reference location from the old
+  // A revised text must not retain an approximate reference location from the old
   // version. Existing precise/manual coordinates retain upstream behavior.
   return db.prepare(`
     UPDATE messages SET message=?, raw=?,

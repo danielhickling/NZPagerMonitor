@@ -24,6 +24,8 @@ echo '=== FLEX_NEXT parser ==='
 node tests/alnz/test_flex_next.js
 echo '=== Offline LINZ address index ==='
 (cd backend/data/linz && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_nz_linz)
+echo '=== NZ POCSAG unit property fallback ==='
+PYTHONDONTWRITEBYTECODE=1 python3 tests/alnz/test_units.py
 echo '=== FENZ resolver and intersections ==='
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$root/backend/data/linz" python3 tests/alnz/test_fenz.py
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$root/backend/data/linz" python3 tests/alnz/test_roads.py

@@ -3,20 +3,20 @@
 === Python syntax ===
 Python sources parse successfully.
 === FENZ location parser ===
-✔ FENZ unit address plus metadata (2.495305ms)
-✔ notification and ranges (0.425489ms)
-✔ unknown numbers and highways (0.359431ms)
-✔ unverified continuation withheld (0.097865ms)
-✔ scope and metadata (2.015116ms)
-✔ no house number fabricated from incident id (0.193295ms)
-✔ locality-only message gets two cross streets and a display candidate (2.189794ms)
-✔ cross-street fallback refuses incomplete or corrupt messages (0.563422ms)
-✔ FENZ intersection remains scoped to NZ FLEX (0.209179ms)
-✔ locality and cross streets resolve with no XY (0.21677ms)
-✔ FENZ Glade road type is accepted and expanded for intersection lookup (1.419326ms)
-✔ FENZ numbered Glade addresses normalize without using intersection fallback (0.132005ms)
-✔ road reference flag is limited to clean FENZ street-only messages (0.232052ms)
-✔ FENZ Line street names are recognised with or without a house number (0.130372ms)
+✔ FENZ unit address plus metadata (2.701611ms)
+✔ notification and ranges (0.432882ms)
+✔ unknown numbers and highways (0.308738ms)
+✔ unverified continuation withheld (0.102743ms)
+✔ scope and metadata (3.281712ms)
+✔ no house number fabricated from incident id (0.21562ms)
+✔ locality-only message gets two cross streets and a display candidate (2.352733ms)
+✔ cross-street fallback refuses incomplete or corrupt messages (0.654321ms)
+✔ FENZ intersection remains scoped to NZ FLEX (0.303561ms)
+✔ locality and cross streets resolve with no XY (0.342429ms)
+✔ FENZ Glade road type is accepted and expanded for intersection lookup (1.864979ms)
+✔ FENZ numbered Glade addresses normalize without using intersection fallback (0.14875ms)
+✔ road reference flag is limited to clean FENZ street-only messages (0.581914ms)
+✔ FENZ Line street names are recognised with or without a house number (0.27ms)
 ℹ tests 14
 ℹ suites 0
 ℹ pass 14
@@ -24,37 +24,39 @@ Python sources parse successfully.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 72.26246
+ℹ duration_ms 84.820887
 === NZ POCSAG intersections ===
-✔ normal ampersand and slash POCSAG intersection forms (3.106809ms)
-✔ repair only observed joined Christchurch Central suffix (0.262678ms)
-✔ possible street/locality splits are sent for exact validation, not guessed (0.126807ms)
-✔ missing second road suffix is passed to LINZ as bounded stem candidates (0.115821ms)
-✔ reject incomplete, duplicate, corrupted and multiple street forms (0.156801ms)
-✔ numbered and unit-address paths unchanged; only NZ POCSAG gets new metadata (2.330402ms)
-✔ NZ geocoder delegates intersection directly to offline resolver (0.321014ms)
-ℹ tests 7
+✔ normal ampersand and slash POCSAG intersection forms (3.510681ms)
+✔ repair only observed joined Christchurch Central suffix (0.295148ms)
+✔ possible street/locality splits are sent for exact validation, not guessed (0.10151ms)
+✔ missing second road suffix is passed to LINZ as bounded stem candidates (0.28906ms)
+✔ reject incomplete, duplicate, corrupted and multiple street forms (0.117224ms)
+✔ numbered and unit-address paths remain distinct from intersection metadata (3.70547ms)
+✔ NZ geocoder delegates intersection directly to offline resolver (0.591708ms)
+✔ unit parser is scoped to clean NZ POCSAG fields (0.776963ms)
+ℹ tests 8
 ℹ suites 0
-ℹ pass 7
+ℹ pass 8
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 68.209865
+ℹ duration_ms 77.749305
 === Message FTS maintenance ===
-✔ live FTS external-content repair, update and delete (2.634621ms)
-✔ archive FTS external-content repair, update and delete (0.929513ms)
-✔ purge all repairs pre-existing mismatch and retains unrelated settings and autoincrement (0.970513ms)
-✔ purge before is transactional and keeps newer searchable rows (1.002741ms)
-✔ location reference flag persists, cannot replace precise pin, and clears on edited text (0.881431ms)
-ℹ tests 5
+✔ live FTS external-content repair, update and delete (3.783236ms)
+✔ archive FTS external-content repair, update and delete (1.115466ms)
+✔ purge all repairs pre-existing mismatch and retains unrelated settings and autoincrement (1.244408ms)
+✔ purge before is transactional and keeps newer searchable rows (1.32056ms)
+✔ location reference flag persists, cannot replace precise pin, and clears on edited text (1.036719ms)
+✔ POCSAG unit property reference is approximate and cannot overwrite an exact pin (0.652449ms)
+ℹ tests 6
 ℹ suites 0
-ℹ pass 5
+ℹ pass 6
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 62.405873
+ℹ duration_ms 80.44081
 === FLEX_NEXT parser ===
 Synthetic parser tests passed.
 Native parseLine compatibility tests passed.
@@ -74,7 +76,7 @@ Building search index…
 ok
 
 ----------------------------------------------------------------------
-Ran 1 test in 0.015s
+Ran 1 test in 0.005s
 
 OK
 {
@@ -87,6 +89,16 @@ OK
   "invalid": 0
 }
 Database: <synthetic-fixture>/test.db
+=== NZ POCSAG unit property fallback ===
+test_ambiguous_or_missing_is_not_guessed (__main__.UnitLookup.test_ambiguous_or_missing_is_not_guessed) ... ok
+test_exact_precedes_property (__main__.UnitLookup.test_exact_precedes_property) ... ok
+test_missing_unit_uses_main_property (__main__.UnitLookup.test_missing_unit_uses_main_property) ... ok
+test_node_to_python (__main__.UnitLookup.test_node_to_python) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.262s
+
+OK
 === FENZ resolver and intersections ===
 test_cross_streets (__main__.TestFenz.test_cross_streets) ... ok
 test_lowest_street_reference_within_locality (__main__.TestFenz.test_lowest_street_reference_within_locality) ... ok
@@ -95,7 +107,7 @@ test_projection (__main__.TestFenz.test_projection) ... ok
 test_resolver (__main__.TestFenz.test_resolver) ... ok
 
 ----------------------------------------------------------------------
-Ran 5 tests in 0.010s
+Ran 5 tests in 0.011s
 
 OK
 test_bad_projection_no_partial_db (__main__.Roads.test_bad_projection_no_partial_db) ... ok
@@ -282,7 +294,7 @@ ok
 test_wkt (__main__.Roads.test_wkt) ... ok
 
 ----------------------------------------------------------------------
-Ran 14 tests in 0.192s
+Ran 14 tests in 0.205s
 
 OK
 === Map display ===
@@ -298,13 +310,14 @@ PASS: Historical range bypasses rolling expiry
 PASS: Missing coordinates do not replace last geocoded location
 PASS: Merge deduplication and coordinate update
 PASS: Missing capcodes remain independent; valid zero coordinates accepted
-PASS: NZ POCSAG junctions stay server side, but unit and numbered addresses retain legacy behavior
+PASS: NZ POCSAG junctions stay server side, but unit and numbered addresses are not junctions
+PASS: NZ unit lookups stay on server; property references are distinct from street references
 PASS: Precise pin wins over newer approximation for the same incident
-14 synthetic checks passed.
+15 synthetic checks passed.
 === Feed pause and capcode entry ===
 PASS: frozen feed, live-arrival count, duplicate alerts, deletion, resume and user-change reset
 PASS: comma/newline entry, paste, leading zeros, external value changes, clearing, both CAPCODE modes
 All source-level ALNZ regression checks passed.
 
-Build 006 source hash check: PASS; deliberate source mismatch refused.
-Live Pi deployment and full LINZ dataset not tested in this workspace.
+Build 007 source hash check: PASS; deliberate source mismatch refused.
+Live Pi deployment, production LINZ dataset and Vite build not tested in this workspace. Installer builds frontend before stopping service.

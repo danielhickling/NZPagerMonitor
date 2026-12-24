@@ -1,5 +1,11 @@
 # ALNZ changes
 
+## 20261224-008
+- NZ POCSAG Flat/Unit addresses support a unique main property reference when the exact unit is absent from LINZ. Exact units have priority; ambiguous or missing properties remain unmapped. No changes to the LINZ schema or FENZ geocoding.
+- Persist approximate property coordinates using the existing accuracy flag; prevent replacement of verified pins and retry on a clearer retransmission when the previous approximation has been cleared.
+- Label approximate POCSAG properties separately from FENZ street references; keep new unit lookup traffic server-side.
+- Guarded upgrade from Build 007 with staged frontend build.
+
 ## 20261224-007
 - For NZ POCSAG junction messages with an omitted second street suffix, resolve exact stem-plus-known-type candidates within the reported locality, requiring a single geometrically verified intersection. Never combine suffix inference and broader-locality fallback.
 - When explicit road names have no exact locality match, infer a single district from the named road sections tagged with the reported locality. Accept only a unique district-level junction within 500 m of such a section.

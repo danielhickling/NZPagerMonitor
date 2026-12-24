@@ -107,3 +107,16 @@ test('location reference flag persists, cannot replace precise pin, and clears o
   assert.equal(saveResolvedLocation(db,id,'numbered address',precise),null);
   db.close();
 });
+
+test('POCSAG unit property reference is approximate and cannot overwrite an exact pin',()=>{
+ const {saveResolvedLocation,updateDecodedMessage}=require('../../backend/src/services/messageLocation');
+ const db=fixture(); initializeMessageFts(db);
+ const id=add(db,'unit address');
+ const property={lat:-40,lng:174,provider:'linz_unit_reference'};
+ assert.equal(saveResolvedLocation(db,id,'unit address',property).location_approximate,1);
+ assert.equal(updateDecodedMessage(db,id,'revised unit','raw').lat,null);
+ assert.equal(saveResolvedLocation(db,id,'unit address',property),null);
+ assert.equal(saveResolvedLocation(db,id,'revised unit',{lat:-40,lng:174.001,provider:'linz'}).location_approximate,0);
+ assert.equal(saveResolvedLocation(db,id,'revised unit',property),null);
+ db.close();
+});

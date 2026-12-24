@@ -1,0 +1,90 @@
+"""Synthetic unit lookup fixtures; no live addresses or pager traffic."""
+import json
+import pathlib
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2] / 'backend'
+sys.path.insert(0, str(ROOT / 'data/linz'))
+from nz_linz import lookup, lookup_pocsag_unit
+
+class UnitLookup(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.root = pathlib.Path(td.name)
+        self.linz = self.root / 'data/linz'
+        self.linz.mkdir(parents=True)
+        self.db = self.linz / 'nz_addresses.db'
+        with sqlite3.connect(self.db) as c:
+            c.executescript("""
+              CREATE TABLE addresses(address_id INTEGER PRIMARY KEY, number_key TEXT,
+                road_key TEXT, full_address TEXT, unit TEXT, suburb TEXT, city TEXT,
+                district TEXT, latitude REAL, longitude REAL);
+              CREATE INDEX ix_address ON addresses(number_key,road_key);
+            """)
+            def add(i,num,unit='',city='Example City',road='ALPHA ROAD'):
+                c.execute('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',
+                    (i,num,road,f'{num} {road}, Example Suburb, {city}',unit,
+                     'Example Suburb',city,city+' District',-40,174+i/1000))
+            add(1,'1228')
+            add(2,'3/1228','3')
+            add(3,'4/1228','4')
+            add(4,'4/1228','4','Other City')
+            add(5,'24')
+            add(6,'24',city='Other City')
+            add(7,'A/12B','A')
+    def test_exact_precedes_property(self):
+        r=lookup_pocsag_unit(self.db,'3 /1228 ALPHA RD EXAMPLE SUBURB')
+        self.assertEqual(r['address_id'],2)
+        self.assertNotIn('provider',r)
+    def test_missing_unit_uses_main_property(self):
+        r=lookup_pocsag_unit(self.db,'25 /1228 ALPHA RD EXAMPLE SUBURB, New Zealand')
+        self.assertEqual(r['address_id'],1)
+        self.assertEqual(r['provider'],'linz_unit_reference')
+        self.assertEqual(lookup(self.db,'25/1228 ALPHA RD EXAMPLE SUBURB')['status'],'not_found')
+    def test_ambiguous_or_missing_is_not_guessed(self):
+        for address,status in [
+          ('4/1228 ALPHA RD EXAMPLE SUBURB','ambiguous'),
+          ('99/24 ALPHA RD EXAMPLE SUBURB','ambiguous'),
+          ('B/12B ALPHA RD EXAMPLE SUBURB','not_found'),
+          ('25/1228 ALPHA RD WRONG SUBURB','not_found'),
+          ('25/1228-1230 ALPHA RD EXAMPLE SUBURB','unsupported_format'),
+          ('1228 ALPHA RD EXAMPLE SUBURB','unsupported_format')]:
+            self.assertEqual(lookup_pocsag_unit(self.db,address)['status'],status,address)
+    def test_node_to_python(self):
+        utils=self.root/'src/utils'
+        utils.mkdir(parents=True)
+        for name in ['parseLocation.js','nzPocsagIntersection.js','nzLinzGeocode.js','nzFenzGeocode.js']:
+            shutil.copyfile(ROOT/'src/utils'/name,utils/name)
+        shutil.copyfile(ROOT/'data/linz/nz_linz.py',self.linz/'nz_linz.py')
+        js="""const p=require(process.argv[1]);
+(async()=>{
+ const results=[];
+ for(const [protocol,address] of [
+  ['POCSAG1200','25 /1228 ALPHA RD EXAMPLE SUBURB'],
+  ['POCSAG512','/3/1228 ALPHA RD EXAMPLE SUBURB'],
+  ['POCSAG2400','4/1228 ALPHA RD EXAMPLE SUBURB'],
+  ['POCSAG1200','99/24 ALPHA RD EXAMPLE SUBURB'],
+  ['POCSAG1200','/1228 ALPHA RD EXAMPLE SUBURB'],
+  ['FLEX','25/1228 ALPHA RD EXAMPLE SUBURB']]){
+  const text='TEST ; Flat/Unit:'+address;
+  const parsed=p.parseLocation(text,'nz',null,protocol);
+  results.push(await p.geocodeAddress(parsed.candidates,'nz',text));
+ }
+ console.log(JSON.stringify(results));
+})().catch(e=>{console.error(e);process.exitCode=1;});"""
+        out=subprocess.run(['node','-e',js,str(utils/'parseLocation.js')],capture_output=True,text=True,check=True,timeout=20)
+        r=json.loads(out.stdout)
+        self.assertEqual(r[0]['provider'],'linz_unit_reference')
+        self.assertEqual(r[1]['provider'],'linz')
+        self.assertIsNone(r[2])
+        self.assertIsNone(r[3])
+        self.assertEqual(r[4]['provider'],'linz')
+        self.assertIsNone(r[5])
+
+if __name__=='__main__': unittest.main(verbosity=2)

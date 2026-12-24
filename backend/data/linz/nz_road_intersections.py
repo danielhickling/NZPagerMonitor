@@ -244,6 +244,36 @@ def lookup(db,roads,locality):
     label=' / '.join(roads)+' '+locality
     return {'status':'matched','lat':lat,'lng':lng,'query':label,'display':label,'provider':'linz_road_intersection'}
 
+def lookup_candidates(db, candidates):
+    """Validate all plausible road/locality splits; never pick an arbitrary
+    result when more than one interpretation or geometry matches."""
+    if not isinstance(candidates,list) or not 1<=len(candidates)<=6:
+        return {'status':'unsupported_format'}
+    seen=set()
+    matches=[]
+    for candidate in candidates:
+        if not isinstance(candidate,dict):
+            return {'status':'unsupported_format'}
+        roads=candidate.get('roads')
+        locality=candidate.get('locality')
+        if (not isinstance(roads,list) or len(roads)!=2
+                or any(not isinstance(x,str) or not 1<=len(x)<=120 for x in roads)
+                or not isinstance(locality,str) or not 1<=len(locality)<=120):
+            return {'status':'unsupported_format'}
+        key=(tuple(sorted(name_key(r) for r in roads)), norm(locality))
+        if key in seen:
+            continue
+        seen.add(key)
+        result=lookup(db,roads,locality)
+        if result['status']=='matched':
+            matches.append(result)
+            if len(matches)>1:
+                return {'status':'ambiguous'}
+        elif result['status']!='not_found':
+            return result
+    return matches[0] if matches else {'status':'not_found'}
+
+
 def main():
     p=argparse.ArgumentParser()
     sub=p.add_subparsers(dest='cmd',required=True)

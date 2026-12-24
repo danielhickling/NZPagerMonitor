@@ -19,10 +19,10 @@
 
 ---
 
-## ALNZ custom build 20261224-005
+## ALNZ custom build 20261224-006
 
 - [Fresh Raspberry Pi setup](docs/alnz/FRESH_INSTALL.md)
-- [Upgrade an existing build 004 installation](docs/alnz/UPGRADE_005.md)
+- [Upgrade an existing build 005 installation](docs/alnz/UPGRADE_006.md)
 - [ALNZ change history](docs/alnz/CHANGELOG_ALNZ.md)
 
 ## What is this?

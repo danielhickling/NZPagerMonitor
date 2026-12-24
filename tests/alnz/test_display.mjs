@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { matchesProtocol, visibleLocations, mergeLocations, incidentKey, hasCoordinates } from '../../frontend/src/utils/alnzDisplay.mjs';
+import { matchesProtocol, visibleLocations, mergeLocations, incidentKey, hasCoordinates, isServerIntersection } from '../../frontend/src/utils/alnzDisplay.mjs';
 const now = Date.parse('2026-12-15T00:00:00Z');
 const msg = (id, minutes, capcode, protocol='FLEX', extra={}) => ({id,timestamp:new Date(now-minutes*60000).toISOString(),capcode,protocol,lat:-36.8,lng:174.7,message:'Synthetic test',...extra});
 const opts={now,siteDays:30,age:'120',mode:'capcode'};
@@ -17,6 +17,17 @@ const cases = [
  ['Missing coordinates do not replace last geocoded location',()=>assert.deepEqual(ids(visibleLocations([msg(1,4,'1'),msg(2,1,'1','FLEX',{lat:null})],opts)),[1])],
  ['Merge deduplication and coordinate update',()=>{const a=[msg(1,2,'1')];assert.equal(mergeLocations(a,[{...a[0]}]),a);const b=mergeLocations(a,[{...a[0],lat:'-36.9'}]);assert.equal(b.length,1);assert.equal(b[0].lat,-36.9);assert.equal(a[0].lat,-36.8);}],
  ['Missing capcodes remain independent; valid zero coordinates accepted',()=>{assert(hasCoordinates({lat:0,lng:0}));assert.deepEqual(ids(visibleLocations([msg(1,2,''),msg(2,1,'')],opts)),[2,1]);}],
+ ['NZ POCSAG junctions stay server side, but unit and numbered addresses retain legacy behavior',()=>{
+  const message='EXAM1 RED 1 ; Flat/Unit: /ALPHA ST & BETA ST EXAMPLE CITY';
+  const m={message,protocol:'POCSAG1200'};
+  assert(isServerIntersection(m,'nz'));
+  assert(isServerIntersection({...m,message:message.replace(' & ','/')},'nz'));
+  assert(!isServerIntersection(m,'au'));
+  assert(!isServerIntersection({...m,protocol:'FLEX'},'nz'));
+  for(const address of ['/31 EXAMPLE AV SUBURB','A /24 EXAMPLE RD SUBURB','/3/63 EXAMPLE RD SUBURB']) {
+    assert(!isServerIntersection({...m,message:'EXAM1 RED 1 ; Flat/Unit: '+address},'nz'));
+  }
+ }],
  ['Precise pin wins over newer approximation for the same incident',()=>{
    const a=msg(1,10,'1','FLEX',{message:'TEST #F1234567',location_approximate:0});
    const b=msg(2,1,'1','FLEX',{message:'TEST #F1234567',location_approximate:1});

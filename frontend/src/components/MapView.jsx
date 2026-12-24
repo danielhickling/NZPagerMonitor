@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { getCountryCenter } from '../utils/countryCenters.js';
 import { regijaColor } from '../utils/gasilskeRegije.js';
 import repeatersSI from '../data/repeaters.si.json';
-import { mapModeOptions, mapAgeOptions, readPreference, writePreference, visibleLocations, mergeLocations, hasCoordinates } from '../utils/alnzDisplay.mjs';
+import { mapModeOptions, mapAgeOptions, readPreference, writePreference, visibleLocations, mergeLocations, hasCoordinates, isServerIntersection } from '../utils/alnzDisplay.mjs';
 
 const TILE_URL  = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -488,6 +488,9 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
       // NZ FLEX is resolved server-side with LINZ. Never bypass its validation
       // or reference-point labeling using a browser Nominatim lookup.
       if (String(geocodeCountry).toLowerCase() === 'nz' && String(msg.protocol).toUpperCase().startsWith('FLEX')) return;
+
+      // Keep NZ ambulance junctions in the offline server resolver as well.
+      if (isServerIntersection(msg, geocodeCountry)) return;
 
       // Try to parse an address from the message text
       const loc = parseLocation(msg.message || '', geocodeCountry);

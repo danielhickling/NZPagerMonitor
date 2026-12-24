@@ -29,6 +29,16 @@ export function matchesProtocol(message, choice = 'all') {
   const baud = protocol.match(/^POCSAG(512|1200|2400)$/)?.[1] ?? String(message.baud ?? '');
   return baud === choice;
 }
+export function isServerIntersection(message, countryCode) {
+  if (String(countryCode).toLowerCase() !== 'nz' || !/^POCSAG(?:512|1200|2400)?$/i.test(String(message.protocol || ''))) return false;
+  const value=/\bFlat\s*\/\s*Unit\s*:\s*([^\r\n]*)/i.exec(String(message.message || ''))?.[1];
+  if (value==null) return false;
+  const body=value.trim().replace(/^\/\s*/,'');
+  const i=body.search(/[&/]/);
+  if (i<0) return false;
+  const left=body.slice(0,i).trim(), right=body.slice(i+1).trim();
+  return /^[\p{L}][\p{L}\p{M}'’ .-]*$/u.test(left) && /\s/.test(left) && !/^\d/.test(right);
+}
 export function hasCoordinates(m) {
   return m.lat != null && m.lng != null && m.lat !== '' && m.lng !== '' &&
     Number.isFinite(Number(m.lat)) && Number.isFinite(Number(m.lng)) &&

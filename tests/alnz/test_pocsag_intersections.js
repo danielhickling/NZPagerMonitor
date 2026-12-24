@@ -1,0 +1,63 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const parser=require('../../backend/src/utils/nzPocsagIntersection');
+const location=require('../../backend/src/utils/parseLocation');
+const nz=require('../../backend/src/utils/nzLinzGeocode');
+const prefix='EXAM1 RED 1 29B00POL MVA ; Flat/Unit: ';
+const standard=prefix+'/ALPHA ST & BETA ST EXAMPLE CENTRAL';
+const joined=prefix+'/ALPHA ST & BETA SCHRISTCHURCH CENTRAL';
+test('normal ampersand and slash POCSAG intersection forms',()=>{
+ const expected=[{roads:['ALPHA STREET','BETA STREET'],locality:'EXAMPLE CENTRAL'}];
+ for (const txt of [standard,standard.replace(' & ','/'),standard.toLowerCase()]) {
+   assert.deepEqual(parser.parsePocsagIntersections(txt),expected);
+   const l=location.parseLocation(txt,'nz',null,'POCSAG1200');
+   assert.deepEqual(l.candidates.alnzPocsagIntersections,expected);
+   assert.equal(l.candidates[0],'ALPHA STREET / BETA STREET EXAMPLE CENTRAL, New Zealand');
+   assert.equal(l.candidates.alnzFenzContext,undefined);
+ }
+});
+test('repair only observed joined Christchurch Central suffix',()=>{
+ const expected=[{roads:['ALPHA STREET','BETA STREET'],locality:'CHRISTCHURCH CENTRAL'}];
+ for(const txt of [joined,joined.replace('SCHRISTCHURCH','STCHRISTCHURCH'),joined.replace('SCHRISTCHURCH','ST CHRISTCHURCH')]) {
+   assert.deepEqual(parser.parsePocsagIntersections(txt),expected);
+ }
+ assert.deepEqual(parser.parsePocsagIntersections(joined.replace('SCHRISTCHURCH','SOTHER')),[]);
+});
+test('possible street/locality splits are sent for exact validation, not guessed',()=>{
+ const c=parser.parsePocsagIntersections(prefix+'/ALPHA RD & BETA ST ST HELIERS');
+ assert.deepEqual(c.map(x=>x.locality),['ST HELIERS','HELIERS']);
+});
+test('reject incomplete, duplicate, corrupted and multiple street forms',()=>{
+ for (const txt of [
+   prefix+'/ALPHA ST & BETA ST',prefix+'/ALPHA ST & ALPHA STREET EXAMPLE CENTRAL',
+   prefix+'/ALPHA ST & BETA ST & GAMMA ST EXAMPLE CENTRAL',
+   prefix+'/ALPHA ST & BETA ST EXAMPLE CENTRAL <NUL>',
+   prefix+'/ALPHA ST & BETA ST EXAMPLE CENTRAL\u0001',
+   prefix+'/ALPHA ST & BETA ST EXAMPLE CENTRAL 123'
+ ]) assert.deepEqual(parser.parsePocsagIntersections(txt),[],txt);
+});
+test('numbered and unit-address paths unchanged; only NZ POCSAG gets new metadata',()=>{
+ for(const txt of [prefix+'/31 EXAMPLE AV SUBURB',prefix+'A /24 EXAMPLE RD SUBURB',prefix+'/3/63 EXAMPLE RD SUBURB']) {
+   assert.equal(parser.parsePocsagIntersections(txt),null);
+   assert.equal(location.parseLocation(txt,'nz',null,'POCSAG1200').candidates?.alnzPocsagIntersections,undefined);
+ }
+ assert.deepEqual(location.parseLocation(prefix+'/31 EXAMPLE AV SUBURB','nz',null,'POCSAG1200').candidates,['31 EXAMPLE AVENUE SUBURB, New Zealand']);
+ for(const [country,protocol] of [['nz','FLEX'],['au','POCSAG1200'],['nz',null]]) {
+   assert.equal(location.parseLocation(standard,country,null,protocol).candidates?.alnzPocsagIntersections,undefined);
+ }
+ for(const protocol of ['POCSAG','POCSAG512','POCSAG1200','POCSAG2400']) {
+   assert.ok(location.parseLocation(standard,'nz',null,protocol).candidates.alnzPocsagIntersections);
+ }
+});
+test('NZ geocoder delegates intersection directly to offline resolver',async()=>{
+ const original=nz.geocodeNZIntersection;
+ const loc=location.parseLocation(joined,'nz',null,'POCSAG1200');
+ const expected=loc.candidates.alnzPocsagIntersections;
+ try{
+   nz.geocodeNZIntersection=async context=>{ assert.deepEqual(context,expected); return {provider:'linz_road_intersection',lat:-43,lng:172}; };
+   assert.equal((await location.geocodeAddress(loc.candidates,'nz',joined)).provider,'linz_road_intersection');
+   nz.geocodeNZIntersection=async()=>null;
+   assert.equal(await location.geocodeAddress(loc.candidates,'nz',joined),null);
+ }finally{nz.geocodeNZIntersection=original;}
+});

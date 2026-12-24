@@ -692,6 +692,17 @@ function parseLocation(text, countryCode = 'si', homeHint = null, protocol = nul
   }
 
 
+  // NZ POCSAG ambulance intersection fields. This is separate from FENZ and
+  // preserves the original path for all regular numbered/unit addresses.
+  if (String(countryCode).toLowerCase() === 'nz' && /^POCSAG(?:512|1200|2400)?$/i.test(String(protocol || ''))) {
+    const intersections = require('./nzPocsagIntersection').parsePocsagIntersections(text);
+    if (intersections !== null) {
+      const candidates = intersections.map(i => i.roads.join(' / ') + ' ' + i.locality + ', New Zealand');
+      Object.defineProperty(candidates, 'alnzPocsagIntersections', { value: intersections });
+      return { lat: null, lng: null, candidates };
+    }
+  }
+
   // NZ POCSAG address normalisation - Revision 001
   if (
     countryCode === 'nz' &&
@@ -835,6 +846,9 @@ async function geocodeAddress(candidates, countryCode = 'si', originalText = nul
   if (String(countryCode).toLowerCase() === 'nz') {
     if (Array.isArray(candidates) && candidates.alnzFenzContext) {
       return require('./nzFenzGeocode').geocodeFenz(candidates.alnzFenzContext);
+    }
+    if (Array.isArray(candidates) && candidates.alnzPocsagIntersections) {
+      return require('./nzLinzGeocode').geocodeNZIntersection(candidates.alnzPocsagIntersections);
     }
     return require('./nzLinzGeocode').geocodeNZ(candidates);
   }

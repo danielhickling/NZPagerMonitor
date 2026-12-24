@@ -1,5 +1,11 @@
 # ALNZ changes
 
+## 20261224-006
+- Separate NZ POCSAG intersection parser for unnumbered Flat/Unit fields with two named roads separated by ampersand or slash. Repair only the observed S/ST joined to CHRISTCHURCH CENTRAL; do not infer other missing suffixes.
+- Resolve all plausible road/locality splits through the existing offline LINZ road geometry; reject ambiguous results. No numbered/unit address, FLEX or FENZ fallback changes.
+- For NZ POCSAG junction-shaped messages, suppress the browser geocoding fallback; clearer retransmission can retry the offline resolver if the message remains unmapped.
+- Source tests include end-to-end Node-to-Python geometry with synthetic data, original FENZ tests, and browser guard checks. No new LINZ data or database schema changes.
+
 ## 20261224-005
 - Recognise the NZ road suffix LINE in the FENZ parser, including numbered addresses, street-only references and complete cross-street pairs. The correction does not infer a damaged incident ID.
 - If No. 1 is absent, use the lowest unique plain positive house number on the exact road in one matching locality. Refuse multiple road/locality groups, duplicate lowest numbers and units/ranges as reference candidates. Store the same approximate-location flag and use location-neutral labels. No numbered-address or POCSAG fallback changes.

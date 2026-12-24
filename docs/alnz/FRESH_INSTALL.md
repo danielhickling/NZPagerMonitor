@@ -1,6 +1,6 @@
 # ALNZ PagerMonitor — fresh installation (development instructions)
 
-Release: ALNZ_PagerMonitor_20261224-005. Upstream application: 2.5.0.
+Release: ALNZ_PagerMonitor_20261224-006. Upstream application: 2.5.0.
 Target: a **new** Raspberry Pi (Debian 13 arm64 / Pi 5), configured separately
 from the working receiver. Commands are a manual installation guide, not a
 verified end-to-end installer. Only source-level regression checks have run.
@@ -43,7 +43,7 @@ From the Pi home directory, create a new Git checkout:
 
 ```bash
 cd ~
-git clone ALNZ_PagerMonitor_20261224-005.bundle pagermonitor
+git clone ALNZ_PagerMonitor_20261224-006.bundle pagermonitor
 cd ~/pagermonitor
 git checkout main
 git log -2 --oneline
@@ -231,4 +231,4 @@ SQLite databases using SQLite's .backup command or an application backup,
 and any local alias/receiver settings. Retain the separately imported LINZ
 indexes or their original archives. Test restoration on a separate machine.
 Neither source Git nor this distribution is a substitute for live backups.
-For a matching build 004 installation, see [the Build 005 upgrade guide](UPGRADE_005.md).
+For a matching build 005 installation, see [the Build 006 upgrade guide](UPGRADE_006.md).

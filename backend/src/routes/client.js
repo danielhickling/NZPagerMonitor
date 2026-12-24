@@ -63,10 +63,10 @@ router.post('/message', requireClientKey, (req, res) => {
           dedup.recordUpdate(dedupResult.update, message);
           broadcast({ type: 'message_update', id, message: message || '', ...coords });
           if (coords.lat == null && coords.lng == null &&
-              String(protocol).toUpperCase() === 'FLEX' &&
+              (String(protocol).toUpperCase() === 'FLEX' || /^POCSAG(?:512|1200|2400)?$/i.test(String(protocol))) &&
               String(getSetting('site_settings', {}).geocodeCountry).toLowerCase() === 'nz') {
-            const revised = parseLocation(message || '', 'nz', null, 'FLEX');
-            geocodeAddress(revised.candidates || [], 'nz', message || '', null)
+            const revised = parseLocation(message || '', 'nz', null, protocol);
+            if (String(protocol).toUpperCase() === 'FLEX' || revised.candidates?.alnzPocsagIntersections) geocodeAddress(revised.candidates || [], 'nz', message || '', null)
               .then(result => {
                 if (!result) return;
                 const patch = require('../services/database').saveResolvedLocation(id, message || '', result);

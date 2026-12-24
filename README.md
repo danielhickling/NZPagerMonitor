@@ -19,6 +19,12 @@
 
 ---
 
+## ALNZ custom build 20261223-004
+
+- [Fresh Raspberry Pi setup](docs/alnz/FRESH_INSTALL.md)
+- [Upgrade an existing build 003 installation](docs/alnz/UPGRADE_004.md)
+- [ALNZ change history](docs/alnz/CHANGELOG_ALNZ.md)
+
 ## What is this?
 
 PagerMonitor turns a cheap RTL-SDR USB dongle (~€25) into a full pager monitoring station. It decodes POCSAG and FLEX transmissions in real time, stores them in a searchable database, and serves a polished web dashboard that works on any device — phone, tablet, desktop.

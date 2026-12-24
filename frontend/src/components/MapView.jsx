@@ -297,7 +297,7 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
 
   const DOT_SIZE = 20;
 
-  function makeIcon(color, count) {
+  function makeIcon(color, count, approximate = false) {
     const col = safeColor(color, safeColor(mapDotColor));
     const badge = count > 1
       ? `<div style="position:absolute;top:-9px;right:-9px;min-width:19px;height:19px;padding:0 4px;
@@ -307,7 +307,7 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
     return window.L.divIcon({
       className: '',
       html: `<div style="position:relative;width:${DOT_SIZE}px;height:${DOT_SIZE}px;">
-        <div style="width:${DOT_SIZE}px;height:${DOT_SIZE}px;border-radius:50%;background:${col};border:2px solid #fff;box-shadow:0 0 7px ${col};"></div>
+        <div style="width:${DOT_SIZE}px;height:${DOT_SIZE}px;border-radius:50%;background:${col};border:2px ${approximate ? "dashed" : "solid"} #fff;box-shadow:0 0 7px ${col};display:grid;place-items:center;color:#fff;font-weight:bold;">${approximate ? "?" : ""}</div>
         ${badge}
       </div>`,
       iconSize:[DOT_SIZE,DOT_SIZE], iconAnchor:[DOT_SIZE/2,DOT_SIZE/2], popupAnchor:[0,-DOT_SIZE/2-2],
@@ -327,6 +327,7 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
       return `<div style="padding:6px 0;border-top:1px solid #ffffff22;">
         <strong style="color:${color}">${escapeHtml(label)}</strong>
         <span style="color:#888;font-size:0.68rem"> · ${escapeHtml(msg.capcode)} · ${escapeHtml(fmtTime(msg.timestamp, locale, hour12))}</span>
+        ${msg.location_approximate ? '<div style="color:#f59e0b;font-weight:700">Approximate street reference (No. 1) — not the incident address</div>' : ''}
         <div style="margin-top:2px;word-break:break-word">${escapeHtml(msg.message || t('mapView.noText'))}</div>
         <button onclick="window.__pmDeleteLocation(${Number(msg.id)})" style="margin-top:4px;padding:2px 8px;font-size:0.7rem;font-family:monospace;cursor:pointer;border-radius:4px;border:1px solid #ff444466;background:transparent;color:#ff6666;">${t('mapView.deleteLocation')}</button>
       </div>`;
@@ -377,7 +378,7 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
     }
     for (const msg of mapMessages) {
       const id = String(msg.id), key = `${msg.lat.toFixed(5)},${msg.lng.toFixed(5)}`;
-      const icon = makeIcon(msg.alias_color || mapDotColor, counts.get(key));
+      const icon = makeIcon(msg.alias_color || mapDotColor, counts.get(key), Boolean(msg.location_approximate));
       let marker = markersRef.current[id];
       if (!marker) {
         marker = L.marker([msg.lat, msg.lng], { icon }).bindPopup('', { maxWidth:320 });
@@ -395,11 +396,11 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
         if (marker.isPopupOpen()) marker.setPopupContent(buildLocationPopupHtml(msg.lat,msg.lng));
       }
       if (layerMode === 'cluster' && cluster) cluster.addLayer(marker);
-      else if (layerMode !== 'heat' || !L.heatLayer) { if (!map.hasLayer(marker)) marker.addTo(map); }
+      else if (layerMode !== 'heat' || !L.heatLayer || msg.location_approximate) { if (!map.hasLayer(marker)) marker.addTo(map); }
     }
     if (layerMode === 'cluster' && cluster) cluster.addTo(map);
     if (layerMode === 'heat' && L.heatLayer) {
-      heatRef.current = L.heatLayer(mapMessages.map(m => [m.lat,m.lng,0.5]), {
+      heatRef.current = L.heatLayer(mapMessages.filter(m => !m.location_approximate).map(m => [m.lat,m.lng,0.5]), {
         radius:25, blur:15, maxZoom:17,
         gradient:{0.2:'#00ff9d',0.5:'#ffb800',0.8:'#ff4444'},
       }).addTo(map);
@@ -483,6 +484,10 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
 
       // Skip if already geocoded in this session
       if (geocodedRef.current.has(msg.id)) return;
+
+      // NZ FLEX is resolved server-side with LINZ. Never bypass its validation
+      // or reference-point labeling using a browser Nominatim lookup.
+      if (String(geocodeCountry).toLowerCase() === 'nz' && String(msg.protocol).toUpperCase().startsWith('FLEX')) return;
 
       // Try to parse an address from the message text
       const loc = parseLocation(msg.message || '', geocodeCountry);
@@ -665,6 +670,7 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
               {msg.message || t('mapView.noText')}
             </div>
             <div style={{ fontFamily:'monospace', fontSize:'0.65rem', color:'var(--text-3)', marginTop:'0.15rem' }}>
+              {msg.location_approximate && <span style={{ color:'var(--accent-amber)' }}>Approx. street reference · </span>}
               {msg.lat?.toFixed(6)}, {msg.lng?.toFixed(6)}
             </div>
           </div>

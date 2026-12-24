@@ -32,6 +32,8 @@ const { getSdrConfig, saveSdrConfig, getDedupConfig, saveDedupConfig,
 const { getClientCount } = require('../services/websocket');
 const { unregisterSource } = require('../services/deadair');
 const logger = require('../utils/logger');
+const { purgeAllMessages, purgeBefore } = require('../services/messageFts');
+const dedup = require('../services/dedup');
 
 // All admin routes require at least editor role by default
 // Sensitive routes explicitly require requireAdmin/requirePlatformAdmin below
@@ -130,7 +132,7 @@ router.get('/system', platformOnly, (_req, res) => {
 // Clear all location data (lat/lng) from messages without deleting the messages
 router.delete('/map/locations', platformOnly, (req, res) => {
   try {
-    const result = getDb().prepare('UPDATE messages SET lat=NULL, lng=NULL WHERE lat IS NOT NULL OR lng IS NOT NULL').run();
+    const result = getDb().prepare('UPDATE messages SET lat=NULL, lng=NULL, location_approximate=0 WHERE lat IS NOT NULL OR lng IS NOT NULL OR location_approximate=1').run();
     require('../services/websocket').broadcast({ type: 'map_locations_cleared' });
     addAuditLog(req.session?.username||'admin', 'map.clear_locations', `cleared=${result.changes}`);
     res.json({ ok: true, cleared: result.changes });
@@ -139,12 +141,11 @@ router.delete('/map/locations', platformOnly, (req, res) => {
 
 router.delete('/db/purge/all', platformOnly, (req, res) => {
   try {
-    const db = getDb();
-    db.exec('DELETE FROM messages_fts');
-    db.exec('DELETE FROM messages');
-    try { db.exec('VACUUM'); } catch (_) {}
-    addAuditLog(req.session?.username||'admin', 'db.purge_all', 'all messages deleted');
-    res.json({ ok: true });
+    const deleted = purgeAllMessages(getDb());
+    dedup.clearCache();
+    require('../services/websocket').broadcast({ type: 'messages_purged' });
+    addAuditLog(req.session?.username||'admin', 'db.purge_all', `deleted=${deleted} live messages; archive retained`);
+    res.json({ ok: true, deleted });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -153,31 +154,17 @@ router.delete('/db/purge', platformOnly, (req, res) => {
   if (isNaN(days) || days < 1) return res.status(400).json({ error: 'days must be >=1' });
   try {
     const db = getDb();
-    // Get IDs to delete first (for FTS cleanup)
-    const toDelete = db.prepare(
-      `SELECT id FROM messages WHERE timestamp < strftime('%Y-%m-%dT%H:%M:%SZ', datetime('now', '-' || ? || ' days'))`
-    ).all(days).map(r => r.id);
-
-    if (toDelete.length === 0) {
-      return res.json({ ok: true, deleted: 0, days, note: 'No messages older than ' + days + ' days found' });
+    const cutoff = db.prepare(
+      "SELECT strftime('%Y-%m-%dT%H:%M:%S.000Z', datetime('now', '-' || ? || ' days')) AS cutoff"
+    ).get(days).cutoff;
+    if (!cutoff) return res.status(400).json({ error: 'Invalid retention period' });
+    const deleted = purgeBefore(db, cutoff);
+    if (deleted) {
+      dedup.clearCache();
+      require('../services/websocket').broadcast({ type: 'messages_purged' });
     }
-
-    // Delete from FTS first, then messages
-    const deleteFts = db.prepare('DELETE FROM messages_fts WHERE rowid = ?');
-    const deleteMsg = db.prepare('DELETE FROM messages WHERE id = ?');
-    const tx = db.transaction((ids) => {
-      for (const id of ids) {
-        deleteFts.run(id);
-        deleteMsg.run(id);
-      }
-    });
-    tx(toDelete);
-
-    // Reclaim disk space
-    try { db.exec('VACUUM'); } catch (_) {}
-
-    res.json({ ok: true, deleted: toDelete.length, days });
-    addAuditLog(req.session?.username||'admin', 'db.purge', `deleted=${toDelete.length} days=${days}`);
+    addAuditLog(req.session?.username||'admin', 'db.purge', `deleted=${deleted} days=${days}`);
+    res.json({ ok: true, deleted, days });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -186,6 +173,7 @@ router.delete('/messages/:id', platformOnly, (req, res) => {
   if (!id || isNaN(id)) return res.status(400).json({ error: 'Invalid id' });
   try {
     deleteMessage(id);
+    dedup.clearCache();
     addAuditLog(req.session?.username||'admin', 'message.delete', `id=${id}`);
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -207,17 +195,18 @@ router.post('/messages/:id/regeocode', platformOnly, async (req, res) => {
     const homeHint  = aliasName ? resolveAliasHome(aliasName, cc) : null;
     const loc = parseLocation(row.message, cc, homeHint, row.protocol);
     if (loc.lat != null && loc.lng != null) {
-      getDb().prepare('UPDATE messages SET lat=?, lng=? WHERE id=?').run(loc.lat, loc.lng, id);
-      require('../services/websocket').broadcast({ type: 'message_location', id, lat: loc.lat, lng: loc.lng });
+      getDb().prepare('UPDATE messages SET lat=?, lng=?, location_approximate=0 WHERE id=?').run(loc.lat, loc.lng, id);
+      require('../services/websocket').broadcast({ type: 'message_location', id, lat: loc.lat, lng: loc.lng, location_approximate: 0 });
       addAuditLog(req.session?.username||'admin', 'message.regeocode', `id=${id} type=coords`);
       return res.json({ ok: true, lat: loc.lat, lng: loc.lng, query: loc.raw });
     }
     const result = await geocodeAddress(loc.candidates || [], cc, row.message, homeHint);
     if (!result) return res.json({ ok: false, reason: 'No results found', query: loc.candidates?.[0] });
-    getDb().prepare('UPDATE messages SET lat=?, lng=? WHERE id=?').run(result.lat, result.lng, id);
-    require('../services/websocket').broadcast({ type: 'message_location', id, lat: result.lat, lng: result.lng });
-    addAuditLog(req.session?.username||'admin', 'message.regeocode', `id=${id} q="${result.query}"`);
-    res.json({ ok: true, lat: result.lat, lng: result.lng, query: result.query });
+    const patch = require('../services/database').saveResolvedLocation(id, row.message, result);
+    if (!patch) return res.status(409).json({ ok: false, reason: 'Message changed, was deleted, or already has precise coordinates' });
+    require('../services/websocket').broadcast({ type: 'message_location', id, ...patch });
+    addAuditLog(req.session?.username||'admin', 'message.regeocode', `id=${id} provider=${result.provider || 'unknown'}`);
+    res.json({ ok: true, ...patch, query: result.query });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

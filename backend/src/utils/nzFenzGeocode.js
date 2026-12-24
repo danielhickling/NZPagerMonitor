@@ -105,7 +105,16 @@ function parseFenz(text) {
       normalise(pair[0]).toUpperCase() !== normalise(pair[1]).toUpperCase()) {
     intersection = {roads:pair.map(normalise), locality};
   }
-  return {type,incident,crosses,xy,...candidates, ...(intersection ? {intersection} : {}), nonIncident:NO_MAP.has(type)};
+  // Optional street reference (not an incident address). Never substitute a
+  // house number when a numbered address, intersection, or XY was supplied.
+  const allowRoadReference = process.env.ALNZ_FENZ_ROAD_REFERENCE !== 'false' &&
+    Boolean(header || incident) && !NO_MAP.has(type) && !CTRL.test(source) &&
+    !/<[A-Z]{2,5}>/.test(source) && !truncated && !hasMalformedXY &&
+    coords.length === 0 && !intersection && !candidates.addresses.length &&
+    candidates.roads.length > 0 && candidates.roads.every(road =>
+      !/\b(?:SH|STATE HIGHWAY|MOTORWAY|MWY|ON[- ]RAMP|OFF[- ]RAMP)\b/i.test(road));
+  return {type,incident,crosses,xy,...candidates, ...(intersection ? {intersection} : {}),
+    ...(allowRoadReference ? {allowRoadReference:true} : {}), nonIncident:NO_MAP.has(type)};
 }
 const root = path.resolve(__dirname,'../../data/linz');
 let active=0;
@@ -160,7 +169,7 @@ function drain() {
   }
 }
 function geocodeFenz(context) {
-  if (!context || (!context.addresses.length && !(context.xy && context.roads.length) && !context.intersection) || queue.length >=64) return Promise.resolve(null);
+  if (!context || (!context.addresses.length && !(context.xy && context.roads.length) && !context.intersection && !context.allowRoadReference) || queue.length >=64) return Promise.resolve(null);
   return new Promise(resolve=>{queue.push({context,resolve});drain();});
 }
 module.exports={parseFenz,geocodeFenz};

@@ -148,6 +148,12 @@ export function useWebSocket(backendUrl) {
         // Notify all subscribers (LogViewer etc.)
         wsListeners.forEach(fn => { try { fn(data); } catch (_) {} });
 
+        if (data.type === 'messages_purged') {
+          // A destructive admin purge invalidates cached history, frozen feed
+          // snapshots, map/search state and in-flight history requests.
+          window.location.reload();
+          return;
+        }
         if (data.type === 'message') {
           setMessages(prev => {
             const next = [data, ...prev];
@@ -189,18 +195,19 @@ export function useWebSocket(backendUrl) {
           setTimeout(() => window.__pm_alerts?.delete(data.id), 30000);
         } else if (data.type === 'message_update') {
           setMessages(prev => prev.map(m =>
-            m.id === data.id ? { ...m, message: data.message } : m
+            m.id === data.id ? { ...m, message: data.message,
+              ...(Object.hasOwn(data, 'lat') ? { lat: data.lat, lng: data.lng, location_approximate: data.location_approximate || 0 } : {}) } : m
           ));
         } else if (data.type === 'message_location') {
           setMessages(prev => prev.map(m =>
-            m.id === data.id ? { ...m, lat: data.lat, lng: data.lng } : m
+            m.id === data.id ? { ...m, lat: data.lat, lng: data.lng, location_approximate: data.location_approximate || 0 } : m
           ));
         } else if (data.type === 'message_location_clear') {
           setMessages(prev => prev.map(m =>
-            m.id === data.id ? { ...m, lat: null, lng: null } : m
+            m.id === data.id ? { ...m, lat: null, lng: null, location_approximate: 0 } : m
           ));
         } else if (data.type === 'map_locations_cleared') {
-          setMessages(prev => prev.map(m => ({ ...m, lat: null, lng: null })));
+          setMessages(prev => prev.map(m => ({ ...m, lat: null, lng: null, location_approximate: 0 })));
         } else if (data.type === 'dead_air') {
           setSdrStatus(s => ({ ...s,
             deadAir:        data.state,

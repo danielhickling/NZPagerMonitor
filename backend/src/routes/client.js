@@ -58,9 +58,21 @@ router.post('/message', requireClientKey, (req, res) => {
       if (dedupResult.update) {
         const { id } = dedupResult.update;
         try {
-          require('../services/database').getDb().prepare('UPDATE messages SET message=?, raw=? WHERE id=?').run(message || '', raw || '', id);
+          const coords = require('../services/database').updateDecodedMessage(id, message || '', raw || '');
+          if (!coords) { dedup.clearCache(); return res.json({ ok: true, deduped: true }); }
           dedup.recordUpdate(dedupResult.update, message);
-          broadcast({ type: 'message_update', id, message });
+          broadcast({ type: 'message_update', id, message: message || '', ...coords });
+          if (coords.lat == null && coords.lng == null &&
+              String(protocol).toUpperCase() === 'FLEX' &&
+              String(getSetting('site_settings', {}).geocodeCountry).toLowerCase() === 'nz') {
+            const revised = parseLocation(message || '', 'nz', null, 'FLEX');
+            geocodeAddress(revised.candidates || [], 'nz', message || '', null)
+              .then(result => {
+                if (!result) return;
+                const patch = require('../services/database').saveResolvedLocation(id, message || '', result);
+                if (patch) broadcast({ type: 'message_location', id, ...patch });
+              }).catch(e => logger.warn('Revised message geocoding failed: ' + e.message));
+          }
           logger.debug(`[client:${clientId}] dedup updated #${id} ${capcode} with clearer retransmission`);
         } catch (_) {}
       } else {
@@ -112,9 +124,14 @@ router.post('/message', requireClientKey, (req, res) => {
       if (!lat) {
         const result = await geocodeAddress(location.candidates || [], geocodeCountry, message, homeHint).catch(() => null);
         if (result) {
-          try { require('../services/database').getDb().prepare('UPDATE messages SET lat=?, lng=? WHERE id=?').run(result.lat, result.lng, id); } catch (_) {}
-          broadcast({ type: 'message_location', id, lat: result.lat, lng: result.lng });
-          coordsPatch = { lat: result.lat, lng: result.lng };
+          try {
+            const patch = require('../services/database').saveResolvedLocation(id, message || '', result);
+            if (patch) {
+              broadcast({ type: 'message_location', id, ...patch });
+              // The user requested a map reference only.
+              if (!patch.location_approximate) coordsPatch = patch;
+            }
+          } catch (e) { logger.warn('Location database update failed: ' + e.message); }
         }
       }
       await notifyAll(perOrg, coordsPatch);

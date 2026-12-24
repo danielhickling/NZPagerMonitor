@@ -110,3 +110,29 @@ test('FENZ numbered Glade addresses normalize without using intersection fallbac
  assert.equal(location.candidates.alnzFenzContext.intersection,undefined);
  assert.equal(p.parseLocation(text,'nz',null,'POCSAG1200').candidates?.alnzFenzContext,undefined);
 });
+
+test('road reference flag is limited to clean FENZ street-only messages',()=>{
+ const message='(EXAM123) MIN EXAMPLE RD EXAMPLE SUBURB EXAMPLE CITY. #F1234567';
+ assert.equal(f.parseFenz(message).allowRoadReference,true);
+ assert.deepEqual(f.parseFenz(message).addresses,[]);
+ for (const msg of [
+  message.replace('EXAMPLE RD','42 EXAMPLE RD'),
+  message.replace('MIN','EXERCISE'),
+  message.replace('EXAMPLE RD','SH 20'),
+  message+' (Part 1 of 2)',
+  message+' (x-400000000 y-200000000)',
+  message+' (x-123 y-456)',
+  message+' <DEL>',
+  message+' \u0001',
+ ]) assert.equal(f.parseFenz(msg).allowRoadReference,undefined,msg);
+ const previous=process.env.ALNZ_FENZ_ROAD_REFERENCE;
+ try {
+  process.env.ALNZ_FENZ_ROAD_REFERENCE='false';
+  assert.equal(f.parseFenz(message).allowRoadReference,undefined);
+ } finally {
+  if(previous===undefined)delete process.env.ALNZ_FENZ_ROAD_REFERENCE;
+  else process.env.ALNZ_FENZ_ROAD_REFERENCE=previous;
+ }
+ assert.equal(p.parseLocation(message,'nz',null,'POCSAG1200').candidates?.alnzFenzContext,undefined);
+ assert.equal(p.parseLocation(message,'nz',null,'FLEX').candidates.alnzFenzContext.allowRoadReference,true);
+});

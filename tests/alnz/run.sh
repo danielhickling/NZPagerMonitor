@@ -16,6 +16,8 @@ print('Python sources parse successfully.')
 PY
 echo '=== FENZ location parser ==='
 node --test tests/alnz/test_fenz.js
+echo '=== Message FTS maintenance ==='
+node --test tests/alnz/test_message_fts.js
 echo '=== FLEX_NEXT parser ==='
 node tests/alnz/test_flex_next.js
 echo '=== Offline LINZ address index ==='

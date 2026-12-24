@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const logger = require('../utils/logger');
 const { buildDongleSourceId } = require('../utils/dongleSource');
 const { hashToken } = require('../utils/tokens');
+const { initializeMessageFts } = require('./messageFts');
 
 const DB_PATH = process.env.DB_PATH || './data/pagermonitor.db';
 let db;
@@ -51,6 +52,7 @@ function initDb() {
       raw       TEXT,
       lat       REAL,
       lng       REAL,
+      location_approximate INTEGER NOT NULL DEFAULT 0,
       client_id TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp DESC);
@@ -533,6 +535,10 @@ function _migrate() {
     db.exec('ALTER TABLE messages ADD COLUMN lng REAL');
     logger.info('Migration: added lat/lng to messages');
   }
+  if (!msgColumns.includes('location_approximate')) {
+    db.exec('ALTER TABLE messages ADD COLUMN location_approximate INTEGER NOT NULL DEFAULT 0');
+    logger.info('Migration: added location_approximate to messages');
+  }
   if (!msgColumns.includes('client_id')) {
     db.exec('ALTER TABLE messages ADD COLUMN client_id TEXT');
     logger.info('Migration: added client_id to messages');
@@ -625,6 +631,7 @@ function _migrate() {
       AND capcode NOT GLOB '*[^0-9]*'
   `).run();
   if (stripped.changes > 0) logger.info(`Migration: stripped leading zeros from ${stripped.changes} alias capcode(s)`);
+  if (initializeMessageFts(db)) logger.info('Rebuilt inconsistent message FTS index');
 }
 
 function getDb() {
@@ -686,6 +693,13 @@ function enrichSourceLabels(rows) {
 }
 
 // ── Messages ──────────────────────────────────────────────────────────────────
+function saveResolvedLocation(id, expectedMessage, result) {
+  return require('./messageLocation').saveResolvedLocation(getDb(), id, expectedMessage, result);
+}
+function updateDecodedMessage(id, message, raw) {
+  return require('./messageLocation').updateDecodedMessage(getDb(), id, message, raw);
+}
+
 function insertMessage(msg) {
   const info = getDb().prepare(`
     INSERT INTO messages (timestamp, capcode, alias, protocol, baud, funcbits, message, raw, lat, lng, client_id)
@@ -1407,7 +1421,6 @@ function addMessageNote(messageId, userId, username, note, isPrivate) {
 
 function deleteMessage(id) {
   const db = getDb();
-  db.prepare('DELETE FROM messages_fts WHERE rowid = ?').run(id);
   db.prepare('DELETE FROM messages WHERE id = ?').run(id);
 }
 
@@ -1530,7 +1543,7 @@ function pruneExpiredSessions() {
 module.exports = {
   initDb, getDb,
   ALIAS_GROUP_JOIN_SQL, ALIAS_GROUP_SELECT_SQL,
-  insertMessage, getHistory, searchMessages, getMessageStats, deleteMessage,
+  insertMessage, saveResolvedLocation, updateDecodedMessage, getHistory, searchMessages, getMessageStats, deleteMessage,
   getGroups, createGroup, updateGroup, deleteGroup, deleteAllGroups, bulkUpsertGroups,
   getAliases, upsertAlias, deleteAlias, bulkUpsertAliases, getAliasNameForCapcode,
   getSetting, setSetting,

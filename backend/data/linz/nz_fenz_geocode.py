@@ -120,6 +120,22 @@ def resolve(db,context):
         road_db=Path(db).with_name('nz_road_sections.db')
         result=lookup_intersection(road_db,intersection.get('roads'),intersection.get('locality'))
         if result.get('status')=='matched': return result
+    # Number 1 is a street reference only, not a guessed incident address.
+    # Require one unambiguous exact LINZ address and never use this fallback
+    # when any explicit number, XY, or intersection was supplied.
+    if (context.get('allowRoadReference') is True and not addresses
+            and context.get('xy') is None and not intersection
+            and not context.get('nonIncident')):
+        for road in context.get('roads', [])[:4]:
+            if not isinstance(road,str) or not 1 <= len(road) <= 510:
+                continue
+            r=lookup(db,'1 '+road)
+            if r.get('status')=='ambiguous':
+                return None
+            if r.get('status')=='matched':
+                return dict(lat=r['lat'],lng=r['lng'],query=r['address'],
+                            display=r['address'],provider='linz_road_reference',
+                            approximate=True)
     return None
 
 if __name__=='__main__':

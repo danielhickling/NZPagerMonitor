@@ -17,6 +17,13 @@ const cases = [
  ['Missing coordinates do not replace last geocoded location',()=>assert.deepEqual(ids(visibleLocations([msg(1,4,'1'),msg(2,1,'1','FLEX',{lat:null})],opts)),[1])],
  ['Merge deduplication and coordinate update',()=>{const a=[msg(1,2,'1')];assert.equal(mergeLocations(a,[{...a[0]}]),a);const b=mergeLocations(a,[{...a[0],lat:'-36.9'}]);assert.equal(b.length,1);assert.equal(b[0].lat,-36.9);assert.equal(a[0].lat,-36.8);}],
  ['Missing capcodes remain independent; valid zero coordinates accepted',()=>{assert(hasCoordinates({lat:0,lng:0}));assert.deepEqual(ids(visibleLocations([msg(1,2,''),msg(2,1,'')],opts)),[2,1]);}],
+ ['Precise pin wins over newer approximation for the same incident',()=>{
+   const a=msg(1,10,'1','FLEX',{message:'TEST #F1234567',location_approximate:0});
+   const b=msg(2,1,'1','FLEX',{message:'TEST #F1234567',location_approximate:1});
+   assert.deepEqual(ids(visibleLocations([a,b],{...opts,mode:'incident'})),[1]);
+   assert.deepEqual(ids(visibleLocations([b],{...opts,mode:'incident'})),[2]);
+   assert.deepEqual(ids(visibleLocations([a,b],{...opts,mode:'all'})),[2,1]);
+ }],
 ];
 for(const [name,run] of cases){run();console.log('PASS:',name);}
 console.log(`${cases.length} synthetic checks passed.`);

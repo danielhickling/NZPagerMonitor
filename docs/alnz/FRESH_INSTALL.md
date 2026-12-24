@@ -1,6 +1,6 @@
 # ALNZ PagerMonitor — fresh installation (development instructions)
 
-Release: ALNZ_PagerMonitor_20261223-003. Upstream application: 2.5.0.
+Release: ALNZ_PagerMonitor_20261223-004. Upstream application: 2.5.0.
 Target: a **new** Raspberry Pi (Debian 13 arm64 / Pi 5), configured separately
 from the working receiver. Commands are a manual installation guide, not a
 verified end-to-end installer. Only source-level regression checks have run.
@@ -43,7 +43,7 @@ From the Pi home directory, create a new Git checkout:
 
 ```bash
 cd ~
-git clone ALNZ_PagerMonitor_20261223-003.bundle pagermonitor
+git clone ALNZ_PagerMonitor_20261223-004.bundle pagermonitor
 cd ~/pagermonitor
 git checkout main
 git log -2 --oneline
@@ -221,7 +221,8 @@ sudo journalctl -u pagermonitor -n 30 --no-pager
 ```
 Review logs locally; redact credentials and message text before sharing.
 Do not use the web updater or upstream update script on this custom build.
-Do not use the delete-all function until the FTS5 issue is fixed.
+Build 004 repairs and maintains the external-content FTS5 index, including
+Delete ALL live messages. The archive is intentionally retained.
 
 ## 8. Backups and upgrades
 
@@ -230,4 +231,4 @@ SQLite databases using SQLite's .backup command or an application backup,
 and any local alias/receiver settings. Retain the separately imported LINZ
 indexes or their original archives. Test restoration on a separate machine.
 Neither source Git nor this distribution is a substitute for live backups.
-An in-place upgrade installer and rollback procedure are follow-up work.
+For a matching build 003 installation, see [the Build 004 upgrade guide](UPGRADE_004.md).

@@ -231,4 +231,6 @@ function recordUpdate(entry, message) {
   entry.timestamp = Date.now();
 }
 
-module.exports = { evaluate, recordInsert, recordUpdate, scoreText, similarity };
+function clearCache() { cache.clear(); }
+
+module.exports = { evaluate, recordInsert, recordUpdate, scoreText, similarity, clearCache };

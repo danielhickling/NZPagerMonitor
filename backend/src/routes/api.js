@@ -200,7 +200,7 @@ router.get('/map', requireAuth, (req, res) => {
     if (fromDate && toDate) {
       // SUBSTR(timestamp,1,10) gives YYYY-MM-DD regardless of full timestamp format
       rows = getDb().prepare(`
-        SELECT m.id, m.timestamp, m.capcode, m.message, m.protocol, m.lat, m.lng,
+        SELECT m.id, m.timestamp, m.capcode, m.message, m.protocol, m.lat, m.lng, m.location_approximate,
                COALESCE(a.name, ag.name)   as alias_name, COALESCE(a.color, ag.color) as alias_color,
                g.name as group_name, g.color as group_color
         FROM messages m
@@ -213,7 +213,7 @@ router.get('/map', requireAuth, (req, res) => {
       `).all(orgId, orgId, fromDate, toDate, limit);
     } else {
       rows = getDb().prepare(`
-        SELECT m.id, m.timestamp, m.capcode, m.message, m.protocol, m.lat, m.lng,
+        SELECT m.id, m.timestamp, m.capcode, m.message, m.protocol, m.lat, m.lng, m.location_approximate,
                COALESCE(a.name, ag.name)   as alias_name, COALESCE(a.color, ag.color) as alias_color,
                g.name as group_name, g.color as group_color
         FROM messages m
@@ -237,7 +237,7 @@ router.post('/messages/:id/location', requireAuth, (req, res) => {
     const lng = parseFloat(req.body.lng);
     if (!id || isNaN(lat) || isNaN(lng)) return res.status(400).json({ error: 'id, lat, lng required' });
     if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return res.status(400).json({ error: 'invalid coordinates' });
-    getDb().prepare('UPDATE messages SET lat=?, lng=? WHERE id=?').run(lat, lng, id);
+    getDb().prepare('UPDATE messages SET lat=?, lng=?, location_approximate=0 WHERE id=?').run(lat, lng, id);
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -247,7 +247,7 @@ router.delete('/messages/:id/location', requireAuth, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     if (!id) return res.status(400).json({ error: 'id required' });
-    getDb().prepare('UPDATE messages SET lat=NULL, lng=NULL WHERE id=?').run(id);
+    getDb().prepare('UPDATE messages SET lat=NULL, lng=NULL, location_approximate=0 WHERE id=?').run(id);
     require('../services/websocket').broadcast({ type: 'message_location_clear', id });
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }

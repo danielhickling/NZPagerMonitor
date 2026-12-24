@@ -5,6 +5,7 @@ const path     = require('path');
 const fs       = require('fs');
 const logger   = require('../utils/logger');
 const { getDb, getSetting, enrichSourceLabels } = require('./database');
+const { initializeMessageFts } = require('./messageFts');
 
 const DB_PATH      = process.env.DB_PATH      || './data/pagermonitor.db';
 const ARCHIVE_PATH = process.env.ARCHIVE_PATH || path.join(path.dirname(path.resolve(DB_PATH)), 'archive.db');
@@ -34,6 +35,7 @@ function getArchiveDb() {
       raw       TEXT,
       lat       REAL,
       lng       REAL,
+      location_approximate INTEGER NOT NULL DEFAULT 0,
       client_id TEXT,
       archived_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -56,6 +58,10 @@ function getArchiveDb() {
     logger.info('Archive migration: added client_id to messages');
   }
 
+  if (!cols.includes('location_approximate')) {
+    archiveDb.exec('ALTER TABLE messages ADD COLUMN location_approximate INTEGER NOT NULL DEFAULT 0');
+  }
+  if (initializeMessageFts(archiveDb)) logger.info('Rebuilt inconsistent archive FTS index');
   logger.info(`Archive DB at ${ARCHIVE_PATH}`);
   return archiveDb;
 }
@@ -75,12 +81,11 @@ function archiveOldMessages(days) {
 
   const insertArch = arch.prepare(`
     INSERT OR IGNORE INTO messages
-      (id, timestamp, capcode, alias, protocol, baud, funcbits, message, raw, lat, lng, client_id)
+      (id, timestamp, capcode, alias, protocol, baud, funcbits, message, raw, lat, lng, location_approximate, client_id)
     VALUES
-      (@id, @timestamp, @capcode, @alias, @protocol, @baud, @funcbits, @message, @raw, @lat, @lng, @client_id)
+      (@id, @timestamp, @capcode, @alias, @protocol, @baud, @funcbits, @message, @raw, @lat, @lng, @location_approximate, @client_id)
   `);
 
-  const deleteFts = main.prepare('DELETE FROM messages_fts WHERE rowid = ?');
   const deleteMsg = main.prepare('DELETE FROM messages WHERE id = ?');
 
   const archiveTx = arch.transaction((rows) => {
@@ -88,7 +93,7 @@ function archiveOldMessages(days) {
   });
 
   const deleteTx = main.transaction((ids) => {
-    for (const id of ids) { deleteFts.run(id); deleteMsg.run(id); }
+    for (const id of ids) deleteMsg.run(id);
   });
 
   archiveTx(toArchive);

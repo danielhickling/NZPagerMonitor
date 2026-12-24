@@ -19,17 +19,17 @@ export default function DbTools() {
 
   const doDelete = async (type) => {
     if (type === 'all') {
-      if (!confirm('Delete ALL messages permanently? This cannot be undone.')) return;
+      if (!confirm('Delete ALL live messages permanently? The archive, aliases and settings are retained. Connected browser tabs will refresh. This cannot be undone.')) return;
       setPurging(true);
-      try { await adminPurgeAll(); flash('ok', 'All messages deleted'); reload(); }
+      try { await adminPurgeAll(); window.location.reload(); }
       catch (e) { flash('err', e.message); }
       finally { setPurging(false); }
     } else {
       const days = parseInt(purgeDays, 10);
       if (!days || days < 1) return;
-      if (!confirm(`Delete all messages older than ${days} days? This cannot be undone.`)) return;
+      if (!confirm(`Delete live messages older than ${days} days? The archive is retained. Connected browser tabs will refresh. This cannot be undone.`)) return;
       setPurging(true);
-      try { const r = await adminPurgeDb(days); flash('ok', `Deleted ${r.deleted ?? 0} messages`); reload(); }
+      try { const r = await adminPurgeDb(days); if (r.deleted > 0) window.location.reload(); else { flash('ok', 'No old messages to delete'); reload(); } }
       catch (e) { flash('err', e.message); }
       finally { setPurging(false); }
     }
@@ -111,7 +111,7 @@ export default function DbTools() {
           <label className="pm-label" style={{ color:'var(--accent-red)' }}>Danger zone</label>
           <button className="pm-btn pm-btn-danger" onClick={() => doDelete('all')} disabled={purging}
             style={{ width:'100%', justifyContent:'center' }}>
-            <Trash2 size={13} /> Delete ALL messages permanently
+            <Trash2 size={13} /> Delete ALL live messages permanently
           </button>
         </div>
       </div>

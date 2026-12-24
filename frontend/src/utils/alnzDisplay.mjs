@@ -75,7 +75,10 @@ export function visibleLocations(rows, { now, siteDays, age = 'site', mode = 'al
   }).sort((a,b) => Date.parse(b.timestamp) - Date.parse(a.timestamp) || Number(b.id) - Number(a.id));
   if (mode === 'all') return eligible;
   const seen = new Set();
+  const preciseIncidents = mode === 'incident'
+    ? new Set(eligible.filter(m => !m.location_approximate).map(incidentKey)) : new Set();
   return eligible.filter(m => {
+    if (mode === 'incident' && m.location_approximate && preciseIncidents.has(incidentKey(m))) return false;
     const key = mode === 'capcode' ? capcodeKey(m) : incidentKey(m);
     if (seen.has(key)) return false;
     seen.add(key); return true;

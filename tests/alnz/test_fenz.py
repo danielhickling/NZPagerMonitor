@@ -35,6 +35,31 @@ class TestFenz(unittest.TestCase):
             context['addresses']=['42 EXAMPLE RD EXAMPLE SUBURB EXAMPLE CITY']
             self.assertIsNone(resolve(db,context))
 
+    def test_number_one_street_reference(self):
+        with tempfile.TemporaryDirectory() as td:
+            db=pathlib.Path(td)/'fixture.db'
+            with sqlite3.connect(db) as con:
+                con.executescript('CREATE TABLE addresses(address_id INTEGER PRIMARY KEY,number_key TEXT,road_key TEXT,full_address TEXT,unit TEXT,suburb TEXT,city TEXT,district TEXT,latitude REAL,longitude REAL); CREATE INDEX ix_address ON addresses(number_key,road_key);')
+                con.executemany('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',[
+                    (1,'1','EXAMPLE ROAD','1 Example Road, Suburb, City','','Suburb','City','District',-36.5,174.5),
+                    (2,'2','OTHER ROAD','2 Other Road, Suburb, City','','Suburb','City','District',-36.5,174.5)])
+            context={'addresses':[],'roads':['EXAMPLE RD SUBURB CITY'],'xy':None,'allowRoadReference':True}
+            result=resolve(db,context)
+            self.assertEqual(result['provider'],'linz_road_reference')
+            self.assertTrue(result['approximate'])
+            self.assertEqual(result['query'],'1 Example Road, Suburb, City')
+            for patch in [
+                {'allowRoadReference':False},
+                {'addresses':['42 EXAMPLE RD SUBURB CITY']},
+                {'roads':['OTHER RD SUBURB CITY']},
+                {'roads':['EXAMPLE RD WRONG CITY']},
+                {'nonIncident':True},
+                {'xy':[123,456]},
+            ]: self.assertIsNone(resolve(db,{**context,**patch}))
+            with sqlite3.connect(db) as con:
+                con.execute('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',(3,'1','EXAMPLE ROAD','1 Example Road, Suburb, City','','Suburb','City','District',-36.6,174.6))
+            self.assertIsNone(resolve(db,context))
+
     def test_cross_streets(self):
         xy = [-400000000,-200000000]
         coord = decode_xy(xy)

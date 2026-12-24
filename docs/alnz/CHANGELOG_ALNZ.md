@@ -1,5 +1,12 @@
 # ALNZ changes
 
+## 20261223-004
+- Clean NZ FLEX FENZ street-only dispatches can receive an exact LINZ No. 1 street reference. It is explicitly approximate, not an incident address. No fallback for unmatched explicit numbers, intersections or coordinate-bearing messages. POCSAG address extraction is unchanged.
+- Maintain the SQLite external-content FTS5 index on message edits, deletes and archive transfers; check and rebuild stale indexes on startup and before destructive live-message purges.
+- Preserve aliases, configuration, users, archived messages and message IDs; refresh connected feeds after a purge.
+- Track approximate pins through storage, archive and map display; prefer precise pins for the same incident and omit reference points from heat density and notification coordinates.
+- Guarded build-003-to-004 upgrade, with source hash checks, staged frontend build, database backups and service health check. Live Pi installation and full Vite build are not verified here.
+
 ## 20261223-003
 - NZ FLEX FENZ: accept GLD and GLADE road types in numbered addresses,
   road-only candidates and complete cross-street pairs.

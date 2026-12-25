@@ -35,36 +35,36 @@ test('multipart strict identifier and adjacent-frame opt-in, original raw preser
  const first=page('(TEST101) MIN 12 ALPHA RD EXAMPLE CITY. (Part 1 of 2)');
  const last=page('SYNTHETIC DESCRIPTION #F1234567 (Part 2 of 2)','03.011.A');
  let m=createMultipart({now:()=>clock});
- assert.equal(m.accept(first,'one','157.925M').multipart_status,'partial');
- clock=1800; assert.equal(m.accept(last,'one','157.925M').multipart_status,'partial');
+ assert.equal(m.accept(first,'one','100.125M').multipart_status,'partial');
+ clock=1800; assert.equal(m.accept(last,'one','100.125M').multipart_status,'partial');
  m=createMultipart({now:()=>clock,allowAdjacent:true});
- m.accept(first,'one','157.925M'); clock+=1800;
- const result=m.accept(last,'one','157.925M');
+ m.accept(first,'one','100.125M'); clock+=1800;
+ const result=m.accept(last,'one','100.125M');
  assert.equal(result.multipart_status,'inferred');
  assert.equal(result.raw,first.raw+'\n'+last.raw);
  assert.match(result.message,/ALPHA RD.*DESCRIPTION/);
  assert.doesNotMatch(result.message,/Part [12] of 2/);
  const identified=page('(TEST101) MIN 12 ALPHA RD EXAMPLE CITY. #F1234567 (Part 1 of 2)');
  m=createMultipart({now:()=>clock});
- m.accept(identified,'one','157.925M');clock+=1800;
- assert.equal(m.accept(last,'one','157.925M').multipart_status,'verified');
+ m.accept(identified,'one','100.125M');clock+=1800;
+ assert.equal(m.accept(last,'one','100.125M').multipart_status,'verified');
 });
 test('multipart refuses cross-receiver, cross-frequency, conflicting ID, ambiguity, expiry and skipped frames for inferred pairing',()=>{
  const first=page('(TEST101) MIN 12 ALPHA RD EXAMPLE CITY. (Part 1 of 2)');
  const last=page('SYNTHETIC DESCRIPTION #F1234567 (Part 2 of 2)','03.011.A');
  let clock=0;
- function attempt(firstPage=first,lastPage=last,source='one',freq='157.925M',delta=1800,competing=false) {
+ function attempt(firstPage=first,lastPage=last,source='one',freq='100.125M',delta=1800,competing=false) {
   const m=createMultipart({now:()=>clock,allowAdjacent:true});
-  m.accept(firstPage,'one','157.925M');
-  if(competing)m.accept(firstPage,'one','157.925M');
+  m.accept(firstPage,'one','100.125M');
+  if(competing)m.accept(firstPage,'one','100.125M');
   clock+=delta;
   return m.accept(lastPage,source,freq).multipart_status;
  }
  assert.equal(attempt(first,last,'two'),'partial');
- assert.equal(attempt(first,last,'one','157.950M'),'partial');
+ assert.equal(attempt(first,last,'one','100.225M'),'partial');
  assert.equal(attempt(page('(TEST101) MIN 12 ALPHA RD EXAMPLE CITY. #F8765432 (Part 1 of 2)')),'partial');
- assert.equal(attempt(first,last,'one','157.925M',6000),'partial');
- assert.equal(attempt(first,last,'one','157.925M',1800,true),'partial');
+ assert.equal(attempt(first,last,'one','100.125M',6000),'partial');
+ assert.equal(attempt(first,last,'one','100.125M',1800,true),'partial');
  assert.equal(attempt(first,page(last.message,'03.012.A')),'partial');
 });
 test('test filter is opt-in, whole-word, normalized and restricted to configured CAPCODEs',()=>{
@@ -95,14 +95,14 @@ test('provenance guard rejects revision under incorrect protocol',()=>{
  INSERT INTO messages VALUES(1,'FLEX',3,'old','raw',NULL,NULL,0,NULL,NULL,NULL,NULL)`);
  assert.equal(updateDecodedMessage(db,1,'wrong','new',{protocol:'POCSAG1200',funcbits:3}),undefined);
  assert.equal(db.prepare('SELECT message FROM messages').get().message,'old');
- assert.ok(updateDecodedMessage(db,1,'right','new',{protocol:'FLEX',funcbits:3,client_id:'synthetic',receiver_serial:'0123',frequency:'157.925M'}));
- assert.equal(db.prepare('SELECT frequency FROM messages').get().frequency,'157.925M');
+ assert.ok(updateDecodedMessage(db,1,'right','new',{protocol:'FLEX',funcbits:3,client_id:'synthetic',receiver_serial:'0123',frequency:'100.125M'}));
+ assert.equal(db.prepare('SELECT frequency FROM messages').get().frequency,'100.125M');
  db.close();
 });
 test('receiver counters separate source and protocol; no payload stored',()=>{
- const x=recordDecoded({...a,message:'synthetic'},'one','157.925M','123');
- x.stored++;recordDecoded({...a,message:'<DEL>'},'one','157.925M','123');
- recordDecoded({...a,protocol:'POCSAG1200',message:''},'two','157.950M','456');
+ const x=recordDecoded({...a,message:'synthetic'},'one','100.125M','123');
+ x.increment('stored');recordDecoded({...a,message:'<DEL>'},'one','100.125M','123');
+ recordDecoded({...a,protocol:'POCSAG1200',message:''},'two','100.225M','456');
  const d=getReceiverDiagnostics();
  assert.equal(d.rows.length,2);assert.equal(d.rows[0].decoded,2);
  assert.equal(d.rows[0].suspected_corrupt,1);assert.equal(d.rows[1].empty,1);

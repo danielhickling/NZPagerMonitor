@@ -15,7 +15,7 @@ const { buildDongleSourceId } = require('../utils/dongleSource');
 const { loadSdrConfigIntoEnv, getDongleConfigs, getMessageNormalizations } = require('./config');
 const { resolveDeviceIndex } = require('./rtlDevices');
 const logger = require('../utils/logger');
-const { recordDecoded } = require('./receiverDiagnostics');
+const { recordDecoded, recordFailure } = require('./receiverDiagnostics');
 const multipart = require('./flexMultipart').createMultipart({
   allowAdjacent: process.env.NZ_FLEX_MULTIPART_INFER === 'true'
 });
@@ -378,6 +378,33 @@ const sdrStatus = {
 function getStatus() { return { ...sdrStatus }; }
 function getLogs()   { return [...logBuffer]; }
 
+function getReceiverHealth() {
+  const flag = (args, name) => Array.isArray(args) && args.includes(name) ? args[args.indexOf(name)+1] : null;
+  const configured = getDongleConfigs();
+  if (Array.isArray(configured) && configured.length > 1) return configured.map(d => {
+    const id = buildDongleSourceId(d);
+    const p = donglePipelines.find(p => buildDongleSourceId(p.cfg) === id);
+    const running = p?.state.running === true && !p?.state.error &&
+      p?.rtlProc?.exitCode == null && p?.rtlProc?.signalCode == null &&
+      p?.mmonProc?.exitCode == null && p?.mmonProc?.signalCode == null;
+    return {source_id:id,label:d.label || id,serial:d.serial || null,device:p?.cfg.device ?? d.device,
+      frequency:p?.cfg.freq || d.freq || null,
+      gain:p?.cfg.mode === 'airband' ? null : flag(p?.rtlArgs,'-g'),
+      ppm:p?.cfg.mode === 'airband' || !p ? null : flag(p.rtlArgs,'-p') || '0',
+      running,active:!!p,startedAt:p?.state.startedAt || null,lastMessage:p?.state.lastMessage || null,
+      failed:!!p?.state.error && !running};
+  });
+  if (process.env.DISABLE_SDR === 'true' && !rtlProc) return [];
+  const running = !!rtlProc && sdrStatus.running && !sdrStatus.error &&
+    rtlProc.exitCode == null && rtlProc.signalCode == null && mmonProc?.exitCode == null && mmonProc?.signalCode == null;
+  return [{source_id:'sdr',label:'Local receiver',serial:null,device:flag(sdrStatus.rtlArgs,'-d'),
+    frequency:rtlProc ? sdrStatus.freq : process.env.RTL_FM_FREQ || null,
+    gain:rtlProc ? flag(sdrStatus.rtlArgs,'-g') : null,
+    ppm:rtlProc ? flag(sdrStatus.rtlArgs,'-p') || '0' : null,
+    running,active:!!rtlProc,failed:!!sdrStatus.error && !running && !!rtlProc,
+    startedAt:rtlProc ? sdrStatus.startedAt : null,lastMessage:sdrStatus.lastMessage || null}];
+}
+
 function addLog(source, line) {
   const entry = { ts: new Date().toISOString(), source, line };
   logBuffer.push(entry);
@@ -408,6 +435,7 @@ async function startSdrPipeline() {
     await sleep(3000);
     isFirstStart = false;
   }
+  if (myGen !== generation || stopping) return;
 
   loadSdrConfigIntoEnv();
 
@@ -475,6 +503,7 @@ async function startSdrPipeline() {
         addLog('system', 'rtl_fm watchdog: no audio data for 20s — restarting');
         sdrStatus.running = false;
         sdrStatus.error   = 'rtl_fm stalled';
+        recordFailure('sdr', process.env.RTL_FM_FREQ, null, true);
         broadcast({ type: 'sdr_status', status: getStatus() });
         if (!stopping) scheduleRestart();
       }
@@ -492,6 +521,7 @@ async function startSdrPipeline() {
     // Latin-1/ISO-8859-2 so we re-decode with iconv. Handles both multimon-ng builds.
     let lineBuffer = '';
     mmonProc.stdout.on('data', chunk => {
+      if (myGen !== generation) return;
       let text = chunk.toString('utf8');
       if (text.includes('\uFFFD')) {
         text = iconv.decode(chunk, 'ISO-8859-2');
@@ -507,15 +537,17 @@ async function startSdrPipeline() {
 
     rtlProc.on('error', err => {
       if (myGen !== generation) return;
+      sdrStatus.running = false;
       addLog('rtl_fm', `ERROR: ${err.message}`);
       sdrStatus.error = err.message;
-      if (!stopping) scheduleRestart();
+      if (!stopping) { recordFailure('sdr', process.env.RTL_FM_FREQ); scheduleRestart(); }
     });
     mmonProc.on('error', err => {
       if (myGen !== generation) return;
+      sdrStatus.running = false;
       addLog('mmon', `ERROR: ${err.message}`);
       sdrStatus.error = err.message;
-      if (!stopping) scheduleRestart();
+      if (!stopping) { recordFailure('sdr', process.env.RTL_FM_FREQ); scheduleRestart(); }
     });
 
     // exit handler — only restart if WE didn't cause the exit
@@ -523,13 +555,13 @@ async function startSdrPipeline() {
       if (myGen !== generation) return;
       addLog('rtl_fm', `exited (code=${code} signal=${signal})`);
       sdrStatus.running = false;
-      if (!stopping) scheduleRestart();
+      if (!stopping) { recordFailure('sdr', process.env.RTL_FM_FREQ); scheduleRestart(); }
     });
     mmonProc.on('exit', (code, signal) => {
       if (myGen !== generation) return;
       addLog('mmon', `exited (code=${code} signal=${signal})`);
       sdrStatus.running = false;
-      if (!stopping) scheduleRestart();
+      if (!stopping) { recordFailure('sdr', process.env.RTL_FM_FREQ); scheduleRestart(); }
     });
 
     sdrStatus.startedAt = new Date().toISOString();
@@ -553,6 +585,7 @@ async function startSdrPipeline() {
 // ── Stop (intentional) ────────────────────────────────────────────────────────
 function stopSdrPipeline() {
   stopping = true;
+  ++generation; // Intentional teardown must not count or restart stale child events.
   multipart.clear();
   clearTimeout(restartTimer);
   restartTimer = null;
@@ -560,6 +593,7 @@ function stopSdrPipeline() {
   stopMultiDonglePipelines();
   unregisterSource('sdr');
   sdrStatus.running = false;
+  if (sdrStatus.dongleStatuses) sdrStatus.dongleStatuses = sdrStatus.dongleStatuses.map(d => ({...d,running:false}));
   broadcast({ type: 'sdr_status', status: getStatus() });
   logger.info('SDR pipeline stopped');
   stopping = false;
@@ -569,10 +603,12 @@ function stopSdrPipeline() {
 async function restartSdrPipeline() {
   logger.info('Manual restart…');
   stopping = true;
+  ++generation;
   multipart.clear();
   clearTimeout(restartTimer);
   restartTimer = null;
   killOwnProcesses();
+  stopMultiDonglePipelines();
   sdrStatus.running = false;
   await sleep(1500);
   stopping = false;
@@ -654,11 +690,11 @@ function handleLine(line, sourceId = 'sdr', receiver = {}) {
   const provenance = {protocol:parsed.protocol,funcbits:parsed.funcbits,
     client_id:sourceId !== 'sdr' ? sourceId : null,receiver_serial:serial,
     frequency,multipart_status:parsed.multipart_status || null};
-  if (parsed.multipart_status === 'verified') stats.verified++;
-  if (parsed.multipart_status === 'inferred') stats.inferred++;
+  if (parsed.multipart_status === 'verified') stats.increment('verified');
+  if (parsed.multipart_status === 'inferred') stats.increment('inferred');
   const dedupResult = dedup.evaluate(parsed.capcode, parsed.message, parsed.protocol, parsed.funcbits, parsed.multipart_status);
   if (dedupResult.duplicate) {
-    stats.deduped++;
+    stats.increment('deduped');
     if (dedupResult.update) {
       const { id } = dedupResult.update;
       try {
@@ -702,7 +738,7 @@ function handleLine(line, sourceId = 'sdr', receiver = {}) {
   };
 
   const id     = insertMessage(rawMsg);
-  stats.stored++;
+  stats.increment('stored');
   dedup.recordInsert(parsed.capcode, parsed.message, id, parsed.protocol, parsed.funcbits, parsed.multipart_status);
   const perOrg = broadcastAll(rawMsg, id); // resolves alias/group + applies each org's feed filter
 
@@ -740,7 +776,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
   const sourceName = dongle.mode === 'airband' ? 'rtl_airband' : 'rtl_fm';
   logger.info(`${label} Starting: device=${dongle.device} freq=${dongle.freq || process.env.RTL_FM_FREQ} mode=${dongle.mode || 'single'}`);
 
-  const state = { running: false, error: null, restarts: 0, lastMessage: null };
+  const state = { running: false, error: null, startedAt: new Date().toISOString(), restarts: 0, lastMessage: null };
 
   const { proc: rtl, dataStream, rtlArgs, socket, voiceSockets, configPath } = spawnAudioSource(dongle, label);
 
@@ -786,6 +822,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
 
   let buf = '';
   if (mmon) mmon.stdout.on('data', chunk => {
+    if (myGen !== generation) return;
     let text = chunk.toString('utf8');
     if (text.includes('\uFFFD')) text = iconv.decode(chunk, 'ISO-8859-2');
     buf += text;
@@ -825,6 +862,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
   const onFail = (src, err) => {
     state.running = false;
     state.error   = err;
+    recordFailure(dongleSourceId, dongle.freq, dongle.serial, src === 'watchdog');
     broadcastDongleStatus();
     if (otherPipelinesAlive()) schedulePerDongleRestart();
     else scheduleRestart();
@@ -875,4 +913,4 @@ function stopMultiDonglePipelines() {
   donglePipelines = [];
 }
 
-module.exports = { startSdrPipeline, stopSdrPipeline, restartSdrPipeline, getStatus, getLogs };
+module.exports = { startSdrPipeline, stopSdrPipeline, restartSdrPipeline, getStatus, getLogs, getReceiverHealth };

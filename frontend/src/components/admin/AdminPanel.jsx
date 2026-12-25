@@ -7,6 +7,7 @@ import { Cpu, Database, Bell, Tag, Terminal, Server, Users, Highlighter,
          BarChart2, Link, Radio, ClipboardList, Archive, Activity, HardDrive, Mail, Brain, RefreshCw, EyeOff, Wand2, MapPin, Plane, Camera, Bot, SlidersHorizontal, Headphones } from 'lucide-react';
 import ErrorBoundary  from '../ErrorBoundary.jsx';
 import SdrControl     from './SdrControl.jsx';
+import ReceiverHealth from './ReceiverHealth.jsx';
 import SystemStats    from './SystemStats.jsx';
 import DbTools        from './DbTools.jsx';
 import NotifConfig    from './NotifConfig.jsx';
@@ -47,6 +48,7 @@ import DiscordRelay        from './DiscordRelay.jsx';
 const TABS = [
   { group: 'SDR' },
   { id:'sdr',         label:'SDR Control',    icon:<Cpu size={14}/>,        sdrOnly: true,    platformOnly: true },
+  { id:'receiverhealth', label:'Receiver Health', icon:<Activity size={14}/>, platformOnly: true },
   { id:'logs',        label:'Live Logs',      icon:<Terminal size={14}/>,   sdrOnly: true,    platformOnly: true },
   { id:'sdrclients',  label:'SDR Clients',    icon:<Activity size={14}/>,   serverOnly: true, platformOnly: true },
   { id:'clientlogs',  label:'Client Logs',    icon:<Terminal size={14}/>,   serverOnly: true, platformOnly: true },
@@ -97,6 +99,7 @@ const TABS = [
 
 function TabContent({ tab, sdrStatus, serverStatus, onRulesChange, onGroupsChange, onResetMap, prefillAliasCapcode, onAliasPrefillHandled }) {
   switch (tab) {
+    case 'receiverhealth': return <ReceiverHealth />;
     case 'sdr':         return <SdrControl sdrStatus={sdrStatus} />;
     case 'system':      return <SystemStats serverStatus={serverStatus} />;
     case 'update':      return <UpdatePanel />;

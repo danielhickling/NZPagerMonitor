@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { RefreshCw, CheckCircle, AlertCircle, GitCommit, Loader } from 'lucide-react';
 import { adminFetchUpdateStatus } from '../../utils/api.js';
+import DependencyInventory from './DependencyInventory.jsx';
 
 const BASE           = import.meta.env.VITE_BACKEND_URL || '';
 
@@ -320,6 +321,7 @@ export default function UpdatePanel() {
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }
       `}</style>
+      {status === 'idle' && <DependencyInventory />}
     </div>
   );
 }

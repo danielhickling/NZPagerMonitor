@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261224--011-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261225--012-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261224-011** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261225-012** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,22 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 012: receiver health and dependency preflight
+
+Admin → SDR → Receiver Health displays local pipeline status, configured
+receiver identity, host health and historical aggregate decoder counts, including
+empty/suspect/duplicate records and watchdog/failure events. Hourly counters
+persist across process restarts and retain up to 168 UTC-hour buckets, bounded
+to 50,000 rows. They contain no message text or CAPCODEs and are not RF BER or
+signal-strength measurements. A quiet channel is not treated as a fault.
+
+Admin → System → Update → Check dependencies shows executable paths, installed
+versions where reported, cached distribution package candidates and whether
+the installed multimon-ng advertises FLEX_NEXT. This preflight is read-only and
+does not refresh package lists, install packages or grant privileges. Actual
+dependency maintenance is planned separately. See the
+[Build 012 guide](docs/alnz/UPGRADE_012.md).
 
 ## Build 011: numbered state-highway intersections
 

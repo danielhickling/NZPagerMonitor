@@ -336,3 +336,11 @@ Build 010 (2026-12-24): existing full source suite and six NZ updater/migration 
 Build 010 smoke test: temporary local Git origin and SQLite files, mocked sudo/systemd/frontend build/health; preflight, migration, original checkout preservation, exact data preservation, subsequent fast-forward and DB backup passed. No live Pi was touched.
 
 Build 011 (2026-12-24): full source suite passed, including 10 NZ POCSAG parser tests, 15 display checks and 14 synthetic LINZ road tests (including Node-to-Python highway junction lookup). Live Pi installation and production frontend build not run here.
+
+Build 012 (2026-12-25): full source regression suite passed on Node 24 and
+Python 3. Five new synthetic tests cover hourly counter persistence across
+restart, repeat flushes, bounded retention without deleting messages, storage
+failure recovery, Pi power-status parsing and dependency inventory parsing.
+Read-only dependency inventory completed in the development environment.
+No actual packages were upgraded. Production Vite/frontend compilation and
+live Raspberry Pi hardware validation remain deployment acceptance checks.

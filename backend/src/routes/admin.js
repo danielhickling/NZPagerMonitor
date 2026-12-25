@@ -62,6 +62,22 @@ router.post('/sdr/stop',    platformOnly, (req, res) => { stopSdrPipeline();    
 router.post('/sdr/restart', platformOnly, (req, res) => { restartSdrPipeline(); addAuditLog(req.session?.username||'admin', 'sdr.restart', null); res.json({ ok: true }); });
 router.get('/sdr/status',   platformOnly, (_req, res) => res.json(getStatus()));
 router.get('/sdr/logs',     platformOnly, (_req, res) => res.json(getLogs()));
+// Aggregate and infrastructure diagnostics are platform-only. No message bodies.
+router.get('/sdr/health', platformOnly, async (req,res) => {
+  try {
+    const hours = req.query.hours === '168' ? 168 : 24;
+    const diagnostics = require('../services/receiverDiagnostics');
+    const local = require('../services/sdr').getReceiverHealth();
+    const remote = require('../services/clientTracker').getClients().map(c => ({
+      source_id:c.id,label:c.displayName || c.id,frequency:c.freq,online:c.online,
+      running:c.sdrRunning,lastMessage:c.lastMessageTs
+    }));
+    res.setHeader('Cache-Control','no-store');
+    res.json({now:new Date().toISOString(),local,remote,history:diagnostics.getReceiverHistory(hours),
+      current:diagnostics.getReceiverDiagnostics(),
+      host:await require('../services/hostDiagnostics').getHostDiagnostics()});
+  } catch (_) { res.status(500).json({error:'Receiver diagnostics unavailable'}); }
+});
 router.get('/sdr/config',   platformOnly, (_req, res) => res.json(getSdrConfig()));
 router.post('/sdr/config',  platformOnly, (req, res)  => {
   try {
@@ -1223,6 +1239,14 @@ async function nzHostUpdateStatus() {
   }
   return info;
 }
+// Preparation for dependency maintenance: local, read-only cached versions.
+router.get('/update/dependencies', platformOnly, async (_req,res) => {
+  try {
+    res.setHeader('Cache-Control','no-store');
+    res.json(await require('../services/dependencyInventory').getDependencyInventory());
+  } catch (_) { res.status(500).json({error:'Dependency inventory unavailable'}); }
+});
+
 // GET /admin/update/status — authenticated, server-side Git check.
 router.get('/update/status', platformOnly, async (_req, res) => {
   const info = await nzHostUpdateStatus();

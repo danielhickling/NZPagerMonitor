@@ -61,7 +61,7 @@ router.post('/message', requireClientKey, (req, res) => {
     const provenance = {protocol:protocolName,funcbits:funcbits ?? null,client_id:clientId || null,frequency,multipart_status:multipartStatus};
     const dedupResult = dedup.evaluate(capcode, message, protocolName, funcbits, multipartStatus);
     if (dedupResult.duplicate) {
-      stats.deduped++;
+      stats.increment('deduped');
       if (dedupResult.update) {
         const { id } = dedupResult.update;
         try {
@@ -118,7 +118,7 @@ router.post('/message', requireClientKey, (req, res) => {
     };
 
     const id     = insertMessage(rawMsg);
-    stats.stored++;
+    stats.increment('stored');
     dedup.recordInsert(capcode, message, id, protocolName, funcbits, multipartStatus);
     const perOrg = broadcastAll(rawMsg, id); // resolves alias/group + applies each org's feed filter
 

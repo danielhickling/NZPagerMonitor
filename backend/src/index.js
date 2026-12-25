@@ -39,6 +39,8 @@ async function main() {
 
   // Init database (creates tables including users, settings, highlight_rules)
   initDb();
+  const receiverDiagnostics = require('./services/receiverDiagnostics');
+  receiverDiagnostics.startDiagnostics(require('./services/database').getDb());
 
   // Load persisted SDR config from DB into process.env (overrides .env defaults)
   loadSdrConfigIntoEnv();
@@ -217,6 +219,7 @@ async function main() {
   const shutdown = sig => {
     logger.info(`${sig} received`);
     stopSdrPipeline();
+    receiverDiagnostics.stopDiagnostics();
     arsoWeather.stop();
     smokWater.stop();
     arsoQuakes.stop();

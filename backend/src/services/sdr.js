@@ -645,7 +645,8 @@ function parseFlexNextLine(line) {
   const decoded = require('../utils/flexNextParser').parseFlexNext(line);
   if (!decoded) return null;
   return { protocol: 'FLEX', baud: null, capcode: normCapcode(decoded.capcode.trim()),
-    funcbits: decoded.funcbits, message: cleanMessage(decoded.message) };
+    funcbits: decoded.funcbits, message: cleanMessage(decoded.message),
+    ...(decoded.linkIncomplete ? {linkIncomplete:true,multipart_status:'partial'} : {}) };
 }
 
 function parseLine(line) {
@@ -702,7 +703,7 @@ function handleLine(line, sourceId = 'sdr', receiver = {}) {
         if (!coords) { dedup.clearCache(); return; }
         dedup.recordUpdate(dedupResult.update, parsed.message);
         broadcast({ type: 'message_update', id, message: parsed.message, ...coords, ...provenance });
-        if (parsed.multipart_status !== 'inferred' && coords.lat == null && coords.lng == null &&
+        if (!parsed.linkIncomplete && parsed.multipart_status !== 'inferred' && coords.lat == null && coords.lng == null &&
             (String(parsed.protocol).toUpperCase() === 'FLEX' || /^POCSAG(?:512|1200|2400)?$/i.test(String(parsed.protocol))) &&
             String(getSetting('site_settings', {}).geocodeCountry).toLowerCase() === 'nz') {
           const revised = parseLocation(parsed.message, 'nz', null, parsed.protocol);
@@ -728,7 +729,7 @@ function handleLine(line, sourceId = 'sdr', receiver = {}) {
   // settlement when the message text names none. See utils/aliasPlace.js.
   const aliasName = getAliasNameForCapcode(parsed.capcode);
   const homeHint  = aliasName ? resolveAliasHome(aliasName, geocodeCountry) : null;
-  const location = parsed.multipart_status === 'inferred' ? {lat:null,lng:null,candidates:[]} : parseLocation(parsed.message, geocodeCountry, homeHint, parsed.protocol);
+  const location = parsed.linkIncomplete || parsed.multipart_status === 'inferred' ? {lat:null,lng:null,candidates:[]} : parseLocation(parsed.message, geocodeCountry, homeHint, parsed.protocol);
   const { lat, lng } = location;
   // Raw, alias-agnostic — alias/group naming is resolved per-org at broadcast/read
   // time (an alias can differ per org, or be a global shared default; see services/fanout.js).
@@ -749,7 +750,7 @@ function handleLine(line, sourceId = 'sdr', receiver = {}) {
   // Runs once for the shared raw message, not per-org — location isn't org-specific.
   ;(async () => {
     let coordsPatch = null;
-    if (!lat && parsed.multipart_status !== 'inferred') {
+    if (!lat && !parsed.linkIncomplete && parsed.multipart_status !== 'inferred') {
       const result = await geocodeAddress(location.candidates || [], geocodeCountry, parsed.message, homeHint).catch(() => null);
       if (result) {
         try {

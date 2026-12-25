@@ -344,3 +344,11 @@ failure recovery, Pi power-status parsing and dependency inventory parsing.
 Read-only dependency inventory completed in the development environment.
 No actual packages were upgraded. Production Vite/frontend compilation and
 live Raspberry Pi hardware validation remain deployment acceptance checks.
+
+Build 013 (2026-12-25): full source regression suite passed. New synthetic
+FLEX_NEXT fixtures exercise the 1.6.1 timestamped record contract, original
+legacy format, ordinary alpha/numeric/short/tone/group pages, payload separators,
+incomplete link fragments and rejection of unsupported records. Patched native
+parseLine and multipart mode identity tested; POCSAG parser regression passed.
+Upstream source tag 1.6.1 inspected; no live decoder, RF or Pi deployment test
+performed. No dependency or schema upgrade.

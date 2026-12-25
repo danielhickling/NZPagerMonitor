@@ -22,11 +22,11 @@ function createMultipart({ now = Date.now, allowAdjacent = false } = {}) {
   function accept(msg, source, freq) {
     if (msg.protocol !== 'FLEX' || !source || !freq) return msg;
     const d = parseFlexNext(msg.raw || '');
-    if (!d || d.type !== 'ALN') return msg;
+    if (!d || d.type !== 'ALN' || d.linkIncomplete) return msg;
     const f = frame(d.frame), t = now();
     if (!f) return msg;
     for (const [k,v] of pending) if (t-v.at > 5000) pending.delete(k);
-    const key = JSON.stringify([source, freq, String(msg.capcode), d.addressFlags, d.memberCodes.slice().sort(), String(msg.raw).split('|')[1], f.phase]);
+    const key = JSON.stringify([source, freq, String(msg.capcode), d.addressFlags, d.memberCodes.slice().sort(), d.format, d.mode, f.phase]);
     const text = String(msg.message || ''), part = PART.exec(text);
     const previous = pending.get(key);
     if (!part) { pending.delete(key); return msg; }

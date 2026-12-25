@@ -3,6 +3,11 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261225-013
+- Accept the multimon-ng 1.6.1 timestamped FLEX_NEXT record format alongside the legacy format. Recognise ordinary alphanumeric, numeric, short/tone and group pages; retain the primary CAPCODE, original decoder line and FLEX protocol label.
+- Key local multipart handling by decoder format/mode rather than timestamp and keep incomplete decoder-link fragments out of inferred joining and automatic geocoding.
+- Synthetic parser and multipart regression tests; no POCSAG, receiver settings, dependency or database schema changes. Dead-air supervision is unchanged; dependency installation remains a separate planned release.
+
 ## 20261225-012
 - Platform-admin Receiver Health dashboard: current local/remote receiver status, host temperature/memory/disk/power availability, historical hourly decoder output and failure/watchdog aggregates.
 - Add a bounded, additive SQLite diagnostics table with 30-second flushes, shutdown flush and seven-day retention; no historical message backfill or message deletion.

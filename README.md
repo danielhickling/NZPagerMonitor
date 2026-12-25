@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261225--012-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261225--013-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261225-012** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261225-013** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,16 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 013: FLEX_NEXT decoder compatibility
+
+Support the timestamped [multimon-ng 1.6.1 FLEX_NEXT output format](https://github.com/EliasOenal/multimon-ng/blob/1.6.1/demod_flex_next.c#L44-L52)
+as well as the older format. The previous parser discarded the new records.
+Supported pages retain the existing FLEX protocol label, primary CAPCODE and
+raw decoder line; numeric, short/tone and group pages are recognised. Mark
+incomplete link fragments as partial and do not auto-geocode them. Existing
+POCSAG handling and receiver settings are unchanged. No dependency upgrade
+or historical message backfill is performed. Install via the NZ System Update.
 
 ## Build 012: receiver health and dependency preflight
 

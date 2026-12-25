@@ -108,3 +108,18 @@ test('receiver counters separate source and protocol; no payload stored',()=>{
  assert.equal(d.rows[0].suspected_corrupt,1);assert.equal(d.rows[1].empty,1);
  assert.equal(JSON.stringify(d).includes('synthetic'),false);
 });
+
+test('timestamped FLEX multipart matching uses frame mode, not wall-clock timestamp',()=>{
+ const modernPage=(text,frame,ts,flags='K.0/3.N1.R0.K+.SIG+')=>({...a,message:text,raw:'FLEX_NEXT|'+ts+'|1600/2|'+frame+'|0000012345|S|ALN|'+flags+'|'+text});
+ const first=modernPage('(TEST101) MIN 12 ALPHA RD EXAMPLE CITY. #F1234567 (Part 1 of 2)','03.010.A','2026-01-01 12:00:00+13:00');
+ const final=modernPage('SYNTHETIC DESCRIPTION #F1234567 (Part 2 of 2)','03.011.A','2026-01-01 12:00:02+13:00');
+ let clock=0;
+ let m=createMultipart({now:()=>clock});
+ assert.equal(m.accept(first,'fixture','fixture-band').multipart_status,'partial');
+ clock=1800;
+ assert.equal(m.accept(final,'fixture','fixture-band').multipart_status,'verified');
+ m=createMultipart({now:()=>clock});
+ const incomplete=modernPage(final.message,'03.011.A','2026-01-01 12:00:02+13:00','PARTIAL.N1.K+');
+ m.accept(first,'fixture','fixture-band');clock+=1800;
+ assert.equal(m.accept({...incomplete,multipart_status:'partial'},'fixture','fixture-band').multipart_status,'partial');
+});

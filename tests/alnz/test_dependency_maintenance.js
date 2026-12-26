@@ -166,6 +166,7 @@ test('frontend and native runtime integration do not grant web-root package mana
   assert.match(read('backend/src/services/rtlDevices.js'),/spawnReceiver\('rtl_test'/);
   assert.match(read('backend/src/index.js'),/dependencyStack: dependency.id/);
   assert.doesNotMatch(read('backend/src/routes/admin.js'),/dependency-maintenance|update-dependencies|apt-get/);
+  assert.match(read('backend/src/services/webUpdateJob.js'),/--web-stage/);
   const script=read('tools/nz/update-dependencies.sh');
   assert.match(script,/lock_updates/);
   assert.match(script,/normal_user/);

@@ -194,7 +194,10 @@ async function main() {
   initAudioSourceWs(server);
   discordRelay.init();
 
-  server.listen(PORT, HOST, () => logger.info(`Backend listening on ${HOST}:${PORT}`));
+  server.listen(PORT, HOST, () => {
+    logger.info(`Backend listening on ${HOST}:${PORT}`);
+    require('./services/webUpdateJob').resume();
+  });
 
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {

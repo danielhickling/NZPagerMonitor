@@ -19,14 +19,8 @@ export default function DependencyInventory() {
     <p style={{fontSize:'0.78rem',color:'var(--text-3)'}}>View the executable used by the running service, its version and the cached APT candidates. The check does not change the host.</p>
     <div style={{border:'1px solid var(--border-soft)',borderRadius:'0.4rem',padding:'0.75rem',marginTop:'0.5rem',fontSize:'0.78rem'}}>
       <strong>Managed dependency updates</strong>
-      <p>On native Debian arm64/amd64, use the SSH console to stage and test the latest stable decoder tag and SDR package candidates. Existing reception continues during staging; only PagerMonitor restarts on activation.</p>
-      <div style={{display:'grid',gap:'0.35rem',overflowWrap:'anywhere'}}>
-        <span>Preview (no changes): <code>bash tools/nz/update-dependencies.sh --check</code></span>
-        <span>Refresh, test and activate: <code>bash tools/nz/update-dependencies.sh --apply</code></span>
-        <span>Restore previous runtime: <code>bash tools/nz/update-dependencies.sh --rollback</code></span>
-        <span>Application and dependencies together: <code>bash update.sh --with-dependencies</code></span>
-      </div>
-      <p style={{marginBottom:0,color:'var(--text-3)'}}>Run from the NZ Pager Monitor checkout. No host packages are installed or downgraded. <a href="https://github.com/danielhickling/NZPagerMonitor/blob/main/docs/alnz/UPGRADE_014.md" target="_blank" rel="noopener noreferrer">Setup and recovery guide</a></p>
+      <p>Use the update and restore buttons above. The service refreshes a private package index, tests the new runtime, then restarts local receivers. No host packages are installed or downgraded.</p>
+      <p style={{marginBottom:0,color:'var(--text-3)'}}><a href="https://github.com/danielhickling/NZPagerMonitor/blob/main/docs/alnz/UPGRADE_015.md" target="_blank" rel="noopener noreferrer">Update and recovery guide</a></p>
     </div>
     {error && <p role="alert" style={{color:'var(--accent-red)'}}>{error}</p>}
     {data && <>
@@ -36,7 +30,7 @@ export default function DependencyInventory() {
           {Object.entries(data.runtime.manifest.packages).map(([p,v])=><div key={p}>{p}: {v}</div>)}
         </div>}
         {data.runtime.error && <p role="alert" style={{color:'var(--accent-red)'}}>{data.runtime.error}</p>}
-        {(data.runtime.pending || data.runtime.selected!==data.runtime.id) && <p role="alert" style={{color:'var(--accent-amber)'}}>A dependency selection is awaiting restart/verification. Check the SSH maintenance session.</p>}
+        {(data.runtime.pending || data.runtime.selected!==data.runtime.id) && <p role="alert" style={{color:'var(--accent-amber)'}}>A dependency selection is awaiting restart/verification. See the current update job for progress and recovery.</p>}
         {data.runtime.previous && <div>Previous runtime retained: {data.runtime.previous==='system'?'System':'Managed stack'}</div>}
       </div>}
       <p style={{fontSize:'0.75rem'}}>Checked {new Date(data.checkedAt).toLocaleString()} · Node {data.node} · {data.platform}/{data.arch}</p>

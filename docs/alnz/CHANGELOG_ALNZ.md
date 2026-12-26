@@ -3,12 +3,19 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261226-015
+- System Update page supports application + receiver dependency updates by default, dependency-only updates and previous-runtime restoration. Background jobs and bounded progress logs persist independently of the browser and across the application service restart.
+- Refresh a private APT index/cache under the service account, with host-configured sources and trust, authentication enforced and OS update/install hooks disabled. No new sudo permission or OS package upgrade.
+- Retain Build 014 decoder/parser, library and USB checks. Activate within the running service by restarting local receiver pipelines; confirm sustained readiness or restore the previous runtime. Interrupted activation boots the previous runtime and recovers through its journal.
+- Reserve the maintenance lock across workflow stages; reject overlapping local receiver configuration changes. Existing interactive rescue commands remain supported. No change to remote receiver clients, Docker, RF configuration or message database.
+- Independent per-protocol supervision and unrecognised-decoder diagnostics remain separate planned work.
+
 ## 20261226-014
 - Native, operator-triggered dependency maintenance with official upstream stable numeric multimon-ng tag selection, exact source object verification, package-candidate checks, unprivileged source build and extraction of native SDR APT candidates into a private service-user stack.
 - Shared live/offline decoder line parser; exact synthetic file-to-parser POCSAG 512/1200/2400, FLEX and FLEX_NEXT gate, library resolution and descriptor enumeration checks. No RF transmit or real traffic test fixtures.
 - Atomic active/previous selection with durable pending marker, startup identity confirmation, all-local-pipeline health verification and restoration on failed activation; no host package or data rollback.
 - Read-only browser inventory reports active managed stack. Interactive SSH check/apply/rollback and optional application-plus-dependency workflow. No new web sudo, unattended upgrades, rtl_airband/client/Docker changes or full OS upgrade.
-- Build 015 remains planned for independent protocol supervision.
+- Web-based dependency orchestration was added in Build 015; independent protocol supervision remains planned separately.
 
 ## 20261225-013
 - Accept the multimon-ng 1.6.1 timestamped FLEX_NEXT record format alongside the legacy format. Recognise ordinary alphanumeric, numeric, short/tone and group pages; retain the primary CAPCODE, original decoder line and FLEX protocol label.

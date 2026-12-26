@@ -1,6 +1,6 @@
 'use strict';
-// Native service only: capture a private, versioned runtime once at process
-// startup. Never change the global PATH or LD_LIBRARY_PATH or affect clients.
+// Native service only: use a private, versioned runtime selected at startup or by
+// the verified local receiver maintenance coordinator. Never change the global PATH or LD_LIBRARY_PATH or affect clients.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -21,8 +21,9 @@ const validVersion = v => typeof v==='string' && /^[0-9][A-Za-z0-9.+:~\-]{0,99}$
 function validateSelection(value) {
   if (!value || !validId(value.active) || (value.previous!==null && !validId(value.previous)) ||
       typeof value.pending!=='boolean' || value.previous===value.active ||
-      (value.pending && value.previous===null)) throw new Error('Invalid dependency selection');
-  return {active:value.active,previous:value.previous,pending:value.pending};
+      (value.pending && value.previous===null) ||
+      (value.webJob!==undefined && (!value.pending || !/^[a-f0-9]{24}$/.test(value.webJob)))) throw new Error('Invalid dependency selection');
+  return {active:value.active,previous:value.previous,pending:value.pending,...(value.webJob?{webJob:value.webJob}:{})};
 }
 function readSelection(base=root) {
   let stat;
@@ -84,7 +85,8 @@ function loadStack(base,id,arch=process.arch) {
 function startupRuntime(base=root) {
   try {
     const selection=readSelection(base);
-    return {...loadStack(base,selection.active),pending:selection.pending,previous:selection.previous,error:null};
+    // A web activation that was interrupted must not boot into an unverified candidate.
+    return {...loadStack(base,selection.webJob?selection.previous:selection.active),pending:selection.pending,previous:selection.previous,error:selection.webJob?'Interrupted activation; using previous runtime.':null};
   } catch (_) {
     // An invalid selection never runs an arbitrary file. Keep receiving with
     // the original system tools and report the fault; activation cannot pass.
@@ -96,7 +98,8 @@ function commandFor(name,runtime,env=process.env) {
   const isRtl=name==='rtl_fm'||name==='rtl_test';
   return {file:runtime.files[name],env:isRtl?{...env,LD_LIBRARY_PATH:runtime.libDirs.join(path.delimiter)}:env};
 }
-const runtime=startupRuntime();
+let runtime=startupRuntime();
+function selectRuntime(id) {runtime={...loadStack(root,id),error:null};}
 function receiverCommand(name) {return commandFor(name,runtime);}
 function spawnReceiver(name,args,options={}) {
   const {file,env}=receiverCommand(name);
@@ -110,4 +113,4 @@ function runtimeStatus() {
     previous:selected?selected.previous:runtime.previous,error:runtime.error};
 }
 module.exports={root,PACKAGES,TRIPLETS,VERSION,SHA,STACK_ID,validVersion,readSelection,writeSelection,
-  privateRoot,validateManifest,loadStack,startupRuntime,commandFor,receiverCommand,spawnReceiver,runtimeStatus,systemSelection};
+  privateRoot,validateManifest,loadStack,startupRuntime,commandFor,receiverCommand,spawnReceiver,runtimeStatus,systemSelection,validateSelection,selectRuntime};

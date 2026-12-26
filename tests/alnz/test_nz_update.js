@@ -132,6 +132,6 @@ test('web UI has no upstream update check or arbitrary remote update command', (
   for (const file of files) {
     assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /dj3ky\/pagermonitor/i);
   }
-  assert.match(fs.readFileSync(path.join(root, files[1]), 'utf8'), /health\.gitHash === restartSha\.current/);
+  assert.match(fs.readFileSync(path.join(root, files[1]), 'utf8'), /adminFetchUpdateJob/);
   assert.match(fs.readFileSync(path.join(root, 'backend/src/routes/admin.js'), 'utf8'), /command === 'update'\) return res\.status\(409\)/);
 });

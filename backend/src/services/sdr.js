@@ -606,7 +606,7 @@ async function restartSdrPipeline() {
   sdrStatus.running = false;
   await sleep(1500);
   stopping = false;
-  startSdrPipeline();
+  await startSdrPipeline();
 }
 
 // ── Auto-restart after unexpected exit ────────────────────────────────────────

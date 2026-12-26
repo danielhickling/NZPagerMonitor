@@ -56,6 +56,16 @@ lock_updates() {
   mkdir -p "$HOME/.local/state/nz-pager-monitor"
   exec 9>"$HOME/.local/state/nz-pager-monitor/update.lock"
   flock -n 9 || die 'Another NZ update or migration is running.'
+  # A durable web job reserves the update workflow across a service restart.
+  # The internal child receives its fixed job ID from the coordinator.
+  node - "$HOME/.local/state/nz-pager-monitor/dependencies/web-job.json" <<'JS' || die 'A web update is running or its state requires recovery.'
+const fs=require('fs');
+try {
+  const job=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+  if (!/^[a-f0-9]{24}$/.test(job.id)||!['app-staging','app-restart','queued','staging','activating','rolling-back','done','failed','rolled-back'].includes(job.phase)) process.exit(1);
+  if (!['done','failed','rolled-back'].includes(job.phase)&&job.id!==process.env.NZ_WEB_JOB_ID)process.exit(1);
+} catch(e){if(e.code!=='ENOENT')process.exit(1);}
+JS
 }
 copy_config() {
   local from="$1" to="$2" f rel

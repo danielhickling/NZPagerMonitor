@@ -34,6 +34,7 @@ const { unregisterSource } = require('../services/deadair');
 const logger = require('../utils/logger');
 const { purgeAllMessages, purgeBefore } = require('../services/messageFts');
 const dedup = require('../services/dedup');
+const webUpdate = require('../services/webUpdateJob');
 
 // All admin routes require at least editor role by default
 // Sensitive routes explicitly require requireAdmin/requirePlatformAdmin below
@@ -55,6 +56,15 @@ function effectiveOrgId(req) {
   const wantsGlobal = req.query.global === '1' || req.body?.is_global === true;
   return (req.session.isPlatformAdmin && wantsGlobal) ? null : req.session.orgId;
 }
+
+// Keep local receiver configuration stable while candidate health is verified.
+router.use('/sdr', (req,res,next)=>{
+  if(!['GET','HEAD','OPTIONS'].includes(req.method)){
+    try{if(webUpdate.busy())return res.status(409).json({error:'System maintenance is running. Wait for it to finish.'});}
+    catch(_){return res.status(409).json({error:'Update journal requires recovery.'});}
+  }
+  next();
+});
 
 // ── SDR (instance infrastructure — the physical/decoder feed shared by every org) ──
 router.post('/sdr/start',   platformOnly, (req, res) => { startSdrPipeline();   addAuditLog(req.session?.username||'admin', 'sdr.start',   null); res.json({ ok: true }); });
@@ -1178,9 +1188,7 @@ router.post('/ai-geocode/test', platformOnly, async (req, res) => {
 
 // ── System Update (instance-wide) ──────────────────────────────────────────────
 const ROOT_DIR      = path.join(__dirname, '../../..');
-const UPDATE_SCRIPT = path.join(ROOT_DIR, 'update-web.sh');
 const nzUpdate = require('../services/nzUpdate');
-let updateRunning = false;
 
 function detectUpdateEnvironment() {
   const dockerEnv = process.env.PM_UPDATE_MODE || '';
@@ -1239,7 +1247,7 @@ async function nzHostUpdateStatus() {
   }
   return info;
 }
-// Local, read-only system and managed dependency inventory (maintenance is SSH-only).
+// Local, read-only system and managed dependency inventory.
 router.get('/update/dependencies', platformOnly, async (_req,res) => {
   try {
     res.setHeader('Cache-Control','no-store');
@@ -1249,77 +1257,50 @@ router.get('/update/dependencies', platformOnly, async (_req,res) => {
 
 // GET /admin/update/status — authenticated, server-side Git check.
 router.get('/update/status', platformOnly, async (_req, res) => {
-  const info = await nzHostUpdateStatus();
-  res.json({ version, ...info, updating: updateRunning });
+  try {
+    const info = await nzHostUpdateStatus();
+    res.json({ version, ...info, updating: webUpdate.busy() });
+  } catch (_) { res.status(500).json({error:'Update status unavailable; review maintenance journal.'}); }
 });
 
-// Strip ANSI colour escape codes (e.g. \x1b[33m) from Vite/npm output
-function stripAnsi(str) {
-  return str.replace(/\x1b\[[0-9;]*m/g, '');
-}
-
-// POST /admin/update — streams update-web.sh output via SSE, then restarts service
-router.post('/update', platformOnly, async (req, res) => {
-  if (updateRunning) return res.status(409).json({ error: 'An update is already running.' });
-  const expected = req.body?.sha;
-  if (typeof expected !== 'string' || !nzUpdate.SHA.test(expected)) {
-    return res.status(400).json({ error: 'Refresh the update status and select the latest NZ commit.' });
-  }
-  updateRunning = true;
-  // Fail closed for old/dirty checkouts, unavailable credentials or changed remote heads.
-  const info = await nzHostUpdateStatus();
-  if (!info.updateEnv.supported || !info.updateAvailable || info.remoteInfo?.sha !== expected) {
-    updateRunning = false;
-    return res.status(409).json({ error: info.updateEnv.reason || info.remoteError ||
-      'No matching NZ update is available. Refresh and try again.', updateEnv: info.updateEnv });
-  }
-
-  res.setHeader('Content-Type',  'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection',    'keep-alive');
-  res.flushHeaders();
-
-  const send = obj => { if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
-  const hb   = setInterval(() => { if (!res.writableEnded && !res.destroyed) res.write(': ping\n\n'); }, 20_000);
-  res.on('close', () => clearInterval(hb));
-
-  const child = spawn('bash', [UPDATE_SCRIPT, expected], {
-    cwd: ROOT_DIR,
-    env: { ...nzUpdate.gitEnvironment(), FORCE_COLOR: '0', NO_COLOR: '1', TERM: 'dumb' },
-  });
-
-  child.stdout.on('data', d =>
-    d.toString().split('\n').forEach(l => { const c = stripAnsi(l); if (c.trim()) send({ type: 'log', text: c }); })
-  );
-  child.stderr.on('data', d =>
-    d.toString().split('\n').forEach(l => { const c = stripAnsi(l); if (c.trim()) send({ type: 'log', text: c, err: true }); })
-  );
-  child.on('error', err => {
-    updateRunning = false;
-    send({ type: 'error', text: 'Could not start the NZ updater.' });
-    clearInterval(hb);
-    res.end();
-  });
-  child.on('close', code => {
-    clearInterval(hb);
-    if (code !== 0) {
-      updateRunning = false;
-      send({ type: 'error', text: `Update script exited with code ${code}` });
-      res.end();
-      return;
+// Durable server-side jobs; closing the browser cannot interrupt maintenance.
+router.get('/update/job', platformOnly, (_req,res)=>{
+  try{
+    res.setHeader('Cache-Control','no-store');
+    const host=detectUpdateEnvironment(), runtime=require('../services/dependencyRuntime').runtimeStatus();
+    res.json({job:webUpdate.status(),runtime,dependencySupported:host.mode==='host'&&process.platform==='linux'&&
+      ['arm64','x64'].includes(process.arch)&&process.getuid?.()!==0&&process.env.DISABLE_SDR!=='true',
+      runningSha:nzUpdate.installed.gitHash});
+  }catch(_){res.status(500).json({error:'Update journal unavailable; maintenance is blocked until recovered.'});}
+});
+router.post('/update/job', platformOnly, async (req,res)=>{
+  try {
+    if(webUpdate.busy())return res.status(409).json({error:'An update is already running.'});
+    const {action,sha,withDependencies}=req.body||{};
+    if(!['application','dependencies','rollback'].includes(action)||
+      (action==='application'&&(!nzUpdate.SHA.test(sha||'')||typeof withDependencies!=='boolean')))
+      return res.status(400).json({error:'Invalid update request.'});
+    if(detectUpdateEnvironment().mode!=='host'||process.platform!=='linux'||process.getuid?.()===0)
+      return res.status(409).json({error:'Native non-root systemd installation required.'});
+    let expected;
+    if(action==='application'){
+      const info=await nzHostUpdateStatus();
+      if(!info.updateEnv.supported||!info.updateAvailable||info.remoteInfo?.sha!==sha)
+        return res.status(409).json({error:info.updateEnv.reason||info.remoteError||'No matching NZ update. Refresh and retry.'});
+      expected=sha;
+    }else{
+      if(!['arm64','x64'].includes(process.arch)||process.env.DISABLE_SDR==='true')
+        return res.status(409).json({error:'Local receiver maintenance requires enabled SDR on native arm64/amd64.'});
+      const info=await nzUpdate.inspectCheckout(ROOT_DIR);
+      expected=nzUpdate.installed.gitHash;
+      if(!info.ready||!expected||info.localCommits!==expected)return res.status(409).json({error:info.reason||'Running application differs from the checkout.'});
     }
-    send({ type: 'restarting', sha: expected });
-    res.end();
-    try { addAuditLog(req.session?.username || 'admin', 'system.update', 'NZ Git update staged: ' + expected); } catch (_) {}
-    // Restart the service — spawned detached so it survives this process dying
-    setTimeout(() => {
-      const r = spawn('sudo', ['-n', '/usr/bin/systemctl', 'restart', 'pagermonitor'],
-        { detached: true, stdio: 'ignore' });
-      r.on('error', () => { updateRunning = false; logger.error('NZ update: service restart failed; restart over SSH.'); });
-      r.on('close', code => { if (code !== 0) { updateRunning = false; logger.error('NZ update: service restart failed; restart over SSH.'); } });
-      r.unref();
-    }, 800);
-  });
+    // Store creation repeats the busy check synchronously after async preflight.
+    const job=webUpdate.start(action,expected,action==='application'&&withDependencies);
+    try{addAuditLog(req.session?.username||'admin','system.update',action+' queued: '+job.id);}catch(_){}
+    res.status(202).json({job});
+  }catch(e){res.status(409).json({error:e.message});}
 });
+router.post('/update',platformOnly,(_req,res)=>res.status(409).json({error:'Refresh the browser to use the new persistent update controls.'}));
 
 module.exports = router;

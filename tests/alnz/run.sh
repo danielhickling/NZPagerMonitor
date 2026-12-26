@@ -42,4 +42,5 @@ for file in update.sh update-web.sh client/update.sh tools/nz/update-common.sh t
 node --test tests/alnz/test_nz_update.js
 echo '=== Managed dependency maintenance ==='
 node --test tests/alnz/test_dependency_maintenance.js
+node --test tests/alnz/test_web_updates.js
 echo 'All source-level ALNZ regression checks passed.'

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from a real SSH/local console, not the web service or as root.
+# Interactive recovery or internal web staging, never run as root.
 # Only the APT index refresh and existing scoped service restart use sudo.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
@@ -8,12 +8,12 @@ normal_user
 need node git flock timeout systemctl curl dpkg dpkg-query apt-cache apt-get dpkg-deb
 [[ "$#" -le 1 ]] || die 'Usage: bash tools/nz/update-dependencies.sh [--check|--apply|--rollback]'
 mode=${1:---check}
-[[ "$mode" == --check || "$mode" == --apply || "$mode" == --rollback ]] || die 'Unknown dependency maintenance option.'
+[[ "$mode" == --check || "$mode" == --apply || "$mode" == --rollback || "$mode" == --web-stage ]] || die 'Unknown dependency maintenance option.'
 lock_updates
 assert_nz_checkout "$root"
 if [[ "$mode" == --rollback ]]; then assert_service "$root" allow-inactive
 else assert_service "$root"; fi
-if [[ "$mode" != --check ]]; then
+if [[ "$mode" != --check && "$mode" != --web-stage ]]; then
   [[ -t 0 && -t 1 ]] || die 'Run dependency maintenance from an interactive local or SSH console.'
   sudo -n -l /usr/bin/systemctl restart pagermonitor >/dev/null 2>&1 || die 'Configure the existing scoped service restart permission first.'
 fi
@@ -26,6 +26,8 @@ if [[ "$mode" == --apply ]]; then
   [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || { echo 'Cancelled.'; exit 0; }
   # Apt refresh, not an OS package installation. Fail on any repository error.
   sudo /usr/bin/apt-get -o APT::Update::Error-Mode=any -o Acquire::AllowInsecureRepositories=false -o Acquire::AllowDowngradeToInsecureRepositories=false update
+elif [[ "$mode" == --web-stage ]]; then
+  need cmake cc make ldd
 elif [[ "$mode" == --rollback ]]; then
   read -r -p 'Restore the previous dependency stack and restart PagerMonitor [y/N]? ' answer
   [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || { echo 'Cancelled.'; exit 0; }

@@ -1,5 +1,5 @@
 'use strict';
-// Run only from the checked, locked, interactive native maintenance script.
+// Run only from the checked, locked native maintenance script.
 // This program never installs an OS package or writes system directories.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,7 +11,7 @@ const {parsePolicy,parseMultimonHelp} = require('../../backend/src/services/depe
 const PROJECT = path.resolve(__dirname,'../..');
 const UPSTREAM = 'https://github.com/EliasOenal/multimon-ng.git';
 const ARCH = {arm64:'arm64',x64:'amd64'};
-const sleep = ms => new Promise(resolve=>setTimeout(resolve,ms));
+const {isHealthy,waitHealthy}=require('../../backend/src/services/dependencyHealth');
 const ID = '12345';
 const PAYLOAD = 'NZPM SYNTHETIC TEST';
 const STABLE_REF = /^refs\/tags\/(v?(\d{1,4}\.\d{1,4}\.\d{1,4}))$/;
@@ -56,12 +56,30 @@ function candidatePlan(tagOutput,policyOutput,arch){
   }
   return {decoder,packages,arch,hostVersions:versions};
 }
-function getPlan(){
+// Keep the system's configured repositories, trusted keys and pinning, but
+// never write global APT state or run host update/dpkg hooks.
+function prepareApt(work){
+  if(!/^\/[A-Za-z0-9_./-]+$/.test(work))throw new Error('Unsupported private APT directory');
+  for(const d of ['lists/partial','cache/archives/partial','log'])fs.mkdirSync(path.join(work,d),{recursive:true,mode:0o700});
+  const conf=path.join(work,'apt.conf');
+  const dirs={'Dir::State::lists':'lists','Dir::State::extended_states':'extended_states','Dir::Cache':'cache',
+    'Dir::Cache::archives':'cache/archives','Dir::Cache::pkgcache':'cache/pkgcache.bin','Dir::Cache::srcpkgcache':'cache/srcpkgcache.bin','Dir::Log':'log'};
+  const config=Object.entries(dirs).map(([k,v])=>k+' "'+path.join(work,v)+'";');
+  config.push('Dir::State::status "/var/lib/dpkg/status";',
+    '#clear APT::Update::Pre-Invoke;','#clear APT::Update::Post-Invoke;','#clear APT::Update::Post-Invoke-Success;',
+    '#clear DPkg::Pre-Invoke;','#clear DPkg::Post-Invoke;','#clear DPkg::Pre-Install-Pkgs;',
+    'Acquire::AllowInsecureRepositories "false";','Acquire::AllowDowngradeToInsecureRepositories "false";',
+    'APT::Get::AllowUnauthenticated "false";','APT::Update::Error-Mode "any";','Acquire::Languages "none";',
+    'APT::Color "false";','Acquire::Retries "1";');
+  fs.writeFileSync(conf,config.join('\n')+'\n',{mode:0o600,flag:'wx'});
+  return conf;
+}
+function getPlan(apt=[]){
   const arch=process.arch;
   if(process.platform!=='linux'||!ARCH[arch]||run('dpkg',['--print-architecture']).stdout.trim()!==ARCH[arch])
     throw new Error('Expected native Debian-family arm64 or amd64 host');
   const tags=run('git',['ls-remote','--tags','--refs',UPSTREAM]).stdout;
-  const policy=run('apt-cache',['policy',...R.PACKAGES]).stdout;
+  const policy=run('/usr/bin/apt-cache',[...apt,'policy',...R.PACKAGES]).stdout;
   return candidatePlan(tags,policy,arch);
 }
 function toolPath(name){
@@ -124,14 +142,14 @@ function buildDecoder(plan,work,dir){
   }
   return commit;
 }
-function extractRtl(plan,work,dir){
+function extractRtl(plan,work,dir,apt=[]){
   const dest=path.join(dir,'rtl');
   fs.mkdirSync(dest,{mode:0o700});
   const arch=ARCH[plan.arch];
   for(const p of R.PACKAGES){
     console.log('► Downloading '+p+'='+plan.packages[p]+' from configured APT repositories.');
     const download=fs.mkdtempSync(path.join(work,'apt-'));
-    run('/usr/bin/apt-get',['-o','APT::Get::AllowUnauthenticated=false','-o','Acquire::AllowInsecureRepositories=false','download',p+':'+arch+'='+plan.packages[p]],{cwd:download,timeout:time.download,inherit:true});
+    run('/usr/bin/apt-get',[...apt,'-o','APT::Get::AllowUnauthenticated=false','-o','Acquire::AllowInsecureRepositories=false','download',p+':'+arch+'='+plan.packages[p]],{cwd:download,timeout:time.download,inherit:true});
     const files=fs.readdirSync(download).filter(f=>f.endsWith('.deb'));
     if(files.length!==1)throw new Error('Expected one native package archive');
     const deb=path.join(download,files[0]);
@@ -210,7 +228,7 @@ function verifyRtl(candidate,current){
   if(JSON.stringify(before)!==JSON.stringify(after))throw new Error('Candidate RTL device enumeration differs from current tools');
   console.log('✓ Candidate library resolution, rtl_fm CLI, and USB enumeration ('+after.length+' devices)');
 }
-function stage(plan,current,base){
+function stage(plan,current,base,apt=[]){
   R.privateRoot(base);
   const id='stack-'+crypto.randomBytes(12).toString('hex');
   const dir=path.join(base,id);
@@ -219,7 +237,7 @@ function stage(plan,current,base){
   try{
     fs.mkdirSync(dir,{mode:0o700});created=true;
     const decoderCommit=buildDecoder(plan,work,dir);
-    extractRtl(plan,work,dir);
+    extractRtl(plan,work,dir,apt);
     const manifest={schema:1,decoderTag:plan.decoder.tag,decoderTagObject:plan.decoder.object,decoderCommit,arch:plan.arch,packages:plan.packages};
     fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n',{mode:0o600,flag:'wx'});
     const candidate=R.loadStack(base,id);
@@ -245,21 +263,6 @@ function stage(plan,current,base){
 function health(){
   try{return JSON.parse(run('curl',['-fsS','--max-time','3','http://127.0.0.1:3000/health'],{timeout:5000}).stdout);}catch(_){return null;}
 }
-function isHealthy(h,sha,id,configured=null){
-  return !!(h?.ok&&h.gitHash===sha&&h.dependencyStack===id&&h.dependencyMode===(id==='system'?'system':'managed')&&
-    Number.isInteger(h.sdr?.configured)&&h.sdr.configured>=0&&h.sdr.ready===h.sdr.configured&&
-    (configured===null||h.sdr.configured===configured));
-}
-async function waitHealthy(read,sha,id,configured,{pause=sleep,abort=()=>false,attempts=20,consecutive=6}={}){
-  let n=0;
-  for(let i=0;i<attempts;i++){
-    if(abort())return false;
-    n=isHealthy(read(),sha,id,configured)?n+1:0;
-    if(n===consecutive)return true;
-    if(i+1<attempts)await pause(5000);
-  }
-  return false;
-}
 async function switchStack({base,before,next,restart,verify,write=R.writeSelection}){
   const pending={active:next,previous:before.active,pending:true};
   // Durable marker before restart, allowing recovery after an abrupt reboot.
@@ -277,7 +280,7 @@ async function switchStack({base,before,next,restart,verify,write=R.writeSelecti
 }
 
 async function main(mode){
-  if(process.getuid()===0||!['--check','--apply','--rollback'].includes(mode)||process.argv.length!==3)
+  if(process.getuid()===0||!['--check','--apply','--rollback','--web-stage'].includes(mode)||process.argv.length!==3)
     throw new Error('Run the native dependency maintenance shell script as the service user');
   const base=R.root;
   const held=fs.fstatSync(9), lock=fs.statSync(path.join(path.dirname(base),'update.lock'));
@@ -315,20 +318,39 @@ async function main(mode){
   }
   if(before.pending||current.mode==='fallback')throw new Error('Unfinished or invalid dependency selection. Run --rollback or follow recovery guide first.');
   if(!isHealthy(initial,sha,before.active,configured))throw new Error('Running service or local receivers are not ready. Resolve current faults before updating.');
-  const plan=getPlan();
+  let aptWork=null;
+  try {
+  if(mode==='--web-stage'){
+    const job=require('../../backend/src/services/updateJobState').read();
+    if(job?.id!==process.env.NZ_WEB_JOB_ID||job.phase!=='staging'||job.sha!==sha)
+      throw new Error('Missing matching web maintenance job');
+    R.privateRoot(base);
+    aptWork=fs.mkdtempSync(path.join(base,'.apt-'));
+    const conf=prepareApt(aptWork);
+    delete process.env.APT_CONFIG;
+    console.log('► Refreshing authenticated APT indexes in a private service-user cache.');
+    run('/usr/bin/apt-get',['-c',conf,'update'],{timeout:time.build,inherit:true});
+  }
+  const apt=aptWork?['-c',path.join(aptWork,'apt.conf')]:[];
+  const plan=getPlan(apt);
   noDowngrade(plan,current);
   showPlan(plan,current);
-  if(samePlan(current.manifest,plan)){console.log('Managed stack already matches selected candidates. No restart required.');return;}
+  if(samePlan(current.manifest,plan)){console.log('Managed stack already matches selected candidates. No restart required.');if(mode==='--web-stage')console.log('NZPM_DEP_RESULT '+JSON.stringify({candidate:null,before,configured}));return;}
   if(mode==='--check'){console.log('Read-only check. Use --apply to stage and test these candidates; APT cache may be stale.');return;}
-  const candidate=stage(plan,current,base);
+  const candidate=stage(plan,current,base,apt);
   const latest=R.readSelection(base);
   if(interrupted||JSON.stringify(latest)!==JSON.stringify(before)||!isHealthy(health(),sha,before.active,configured)||
     run('git',['-C',PROJECT,'rev-parse','HEAD']).stdout.trim()!==sha||
     run('git',['-C',PROJECT,'status','--porcelain','--untracked-files=normal']).stdout.trim())throw new Error('Service or application changed during staging; candidate not activated.');
+  if(mode==='--web-stage'){
+    console.log('NZPM_DEP_RESULT '+JSON.stringify({candidate:candidate.id,before,configured}));
+    return;
+  }
   console.log('✓ All candidate checks passed. Restarting only PagerMonitor; waiting for all local receiver pipelines.');
   await switchStack({base,before,next:candidate.id,restart,verify});
   console.log('✓ Dependency stack active: '+candidate.id+' (multimon-ng '+candidate.manifest.decoderTag+')');
   console.log('Previous runtime retained: '+before.active+'. Verify authorised live reception; synthetic files and USB checks are not RF tests.');
+  } finally {if(aptWork)fs.rmSync(aptWork,{recursive:true,force:true});}
 }
-module.exports={latestStableTag,compareTags,candidatePlan,samePlan,assertNotDowngraded,acceptedFixture,smokeDecoder,parseEnumeration,isHealthy,waitHealthy,switchStack};
+module.exports={prepareApt,latestStableTag,compareTags,candidatePlan,samePlan,assertNotDowngraded,acceptedFixture,smokeDecoder,parseEnumeration,isHealthy,waitHealthy,switchStack};
 if(require.main===module)main(process.argv[2]).catch(e=>{console.error('Dependency maintenance: '+e.message);process.exitCode=1;});

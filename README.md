@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--014-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--015-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261226-014** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261226-015** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -26,32 +26,37 @@ to use the new display name.
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
 
-## Build 014: tested, reversible dependency maintenance
+## Build 015: full application and receiver updates from the web interface
 
-Native Debian-family arm64/amd64 deployments can maintain a private receiver
-runtime instead of replacing system binaries or libraries. Fetch the latest
-stable numeric multimon-ng tag from its official repository, download the
-native cached APT candidates for rtl-sdr, librtlsdr0 and libusb-1.0-0 after an
-index refresh, then build/extract in isolation. Test all POCSAG baud rates,
-FLEX and FLEX_NEXT through the actual application parser using synthetic
-files, check SDR library resolution and compare USB enumeration. Install only
-after the candidate passes. Verify the running service and all local receiver
-pipelines after restart; restore the previous stack if verification fails.
+On supported native Debian-family arm64/amd64 installations, open
+**Admin → System → Update**. **Update Now** updates the NZ application and,
+by default, its receiver dependencies. Leave **Include receiver dependency
+updates** checked. **Update dependencies** also works when the application
+is already current; **Restore previous runtime** reverses a receiver
+dependency activation. No separate SSH command is required for routine
+updates.
 
-Admin → System → Update → Check dependencies shows the active private or
-system runtime. Maintenance requires an interactive SSH/local console; there
-is no additional web sudo or background OS package upgrade:
+The server retains progress in a private journal, so closing the browser
+does not stop maintenance. The application update is staged and backed up,
+then the service restarts and resumes the dependency phase. Dependency
+preparation uses an unprivileged, private APT index/cache with the host's
+configured repositories and trust settings, plus the latest stable numeric
+multimon-ng tag from its official repository. The existing reception continues
+during preparation. The candidate must pass the Build 014 synthetic POCSAG
+and FLEX/FLEX_NEXT decoder-to-parser checks, native library resolution and
+USB enumeration; then only local receiver pipelines restart. The previous
+runtime is restored automatically if pipeline health verification fails.
+An interrupted activation starts the previous runtime rather than trusting an
+unverified candidate.
 
-```bash
-bash tools/nz/update-dependencies.sh --check
-bash tools/nz/update-dependencies.sh --apply
-# Or update the application and receiver dependencies in one guided workflow:
-bash update.sh --with-dependencies
-```
+No system packages are installed or upgraded; no additional sudo permission
+is needed. The existing scoped service restart permission remains necessary
+for application updates. Remote clients, Docker, rtl_airband binaries and
+system-wide libraries remain unchanged. The checks are not a live RF test.
 
-See [Build 014 setup, scope and rollback](docs/alnz/UPGRADE_014.md). Host
-packages, remote clients, Docker, rtl_airband and system-wide libraries remain
-unchanged. Compatibility checks do not certify live RF reception.
+See [Build 015 web update and recovery guide](docs/alnz/UPGRADE_015.md).
+[Build 014 interactive maintenance](docs/alnz/UPGRADE_014.md) remains an
+optional console recovery workflow.
 
 ## Build 013: FLEX_NEXT decoder compatibility
 
@@ -76,7 +81,7 @@ Admin → System → Update → Check dependencies shows executable paths, insta
 versions where reported, cached distribution package candidates and whether
 the installed multimon-ng advertises FLEX_NEXT. This preflight is read-only and
 does not refresh package lists, install packages or grant privileges. Actual
-dependency maintenance is available separately in Build 014. See the
+dependency maintenance is available from the System Update page in Build 015. See the
 [Build 012 guide](docs/alnz/UPGRADE_012.md).
 
 ## Build 011: numbered state-highway intersections

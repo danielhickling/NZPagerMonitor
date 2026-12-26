@@ -103,6 +103,8 @@ export const adminExportMessagesCsv = () => authDownload('/admin/db/export', `pa
 
 export const adminSetUserEmail       = (id, email) => A('PUT', `/admin/users/${id}/email`, { email });
 export const adminFetchUpdateStatus  = () => A('GET', '/admin/update/status');
+export const adminFetchUpdateJob = () => A('GET', '/admin/update/job');
+export const adminStartUpdateJob = body => A('POST', '/admin/update/job', body);
 export const adminFetchMsgNorm       = () => A('GET', '/admin/message-normalizations');
 export const adminSaveMsgNorm        = rules => A('PUT', '/admin/message-normalizations', rules);
 

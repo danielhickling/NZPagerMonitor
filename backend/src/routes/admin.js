@@ -200,7 +200,7 @@ router.get('/system', platformOnly, (_req, res) => {
 // Clear all location data (lat/lng) from messages without deleting the messages
 router.delete('/map/locations', platformOnly, (req, res) => {
   try {
-    const result = getDb().prepare('UPDATE messages SET lat=NULL, lng=NULL, location_approximate=0 WHERE lat IS NOT NULL OR lng IS NOT NULL OR location_approximate=1').run();
+    const result = getDb().prepare('UPDATE messages SET lat=NULL, lng=NULL, location_approximate=0 WHERE lat IS NOT NULL OR lng IS NOT NULL OR location_approximate<>0').run();
     require('../services/websocket').broadcast({ type: 'map_locations_cleared' });
     addAuditLog(req.session?.username||'admin', 'map.clear_locations', `cleared=${result.changes}`);
     res.json({ ok: true, cleared: result.changes });
@@ -251,7 +251,7 @@ router.post('/messages/:id/regeocode', platformOnly, async (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (!id || isNaN(id)) return res.status(400).json({ error: 'Invalid id' });
   try {
-    const row = getDb().prepare('SELECT message, capcode, protocol FROM messages WHERE id = ?').get(id);
+    const row = getDb().prepare('SELECT message, capcode, protocol, multipart_status FROM messages WHERE id = ?').get(id);
     if (!row) return res.status(404).json({ ok: false, reason: 'Message not found' });
 
     const cc = (_gs('site_settings', {}).geocodeCountry || '');
@@ -268,7 +268,11 @@ router.post('/messages/:id/regeocode', platformOnly, async (req, res) => {
       addAuditLog(req.session?.username||'admin', 'message.regeocode', `id=${id} type=coords`);
       return res.json({ ok: true, lat: loc.lat, lng: loc.lng, query: loc.raw });
     }
-    const result = await geocodeAddress(loc.candidates || [], cc, row.message, homeHint);
+    let result = await geocodeAddress(loc.candidates || [], cc, row.message, homeHint);
+    if (!result && String(cc).toLowerCase()==='nz') result=await require('../services/nzLocalAI').resolve({
+      text:row.message,protocol:row.protocol,country:cc,candidates:loc.candidates,
+      partial:['partial','inferred'].includes(row.multipart_status)
+    });
     if (!result) return res.json({ ok: false, reason: 'No results found', query: loc.candidates?.[0] });
     const patch = require('../services/database').saveResolvedLocation(id, row.message, result);
     if (!patch) return res.status(409).json({ ok: false, reason: 'Message changed, was deleted, or already has precise coordinates' });
@@ -286,7 +290,7 @@ router.get('/db/export', platformOnly, (req, res) => {
     for (const row of rows) {
       row.alias = aliases.get(row.capcode) || '';
       row.receiver_name ||= sources.get(row.client_id) || row.client_id || 'Local SDR';
-      row.location_precision = row.lat == null || row.lng == null ? 'unmapped' : row.location_approximate ? 'approximate' : 'resolved';
+      row.location_precision = row.lat == null || row.lng == null ? 'unmapped' : Number(row.location_approximate)===2 ? 'ai_assisted' : row.location_approximate ? 'approximate' : 'resolved';
     }
     const headers = ['id','timestamp','capcode','alias','protocol','baud','funcbits','message','raw','client_id','receiver_name','receiver_serial','frequency','lat','lng','location_approximate','location_precision','multipart_status'];
     const csv = [headers.join(','), ...rows.map(r => headers.map(h => `"${String(r[h]??'').replace(/"/g,'""')}"`).join(','))].join('\r\n');
@@ -1184,12 +1188,44 @@ router.post('/archive/run', platformOnly, (req, res) => {
 
 // ── AI Geocode (instance-wide) ──────────────────────────────────────────────────
 const aiGeocode = require('../utils/aiGeocode');
+const nzLocalAI = require('../services/nzLocalAI');
+const isNZGeocode = () => String(_gs('site_settings', {}).geocodeCountry || '').toLowerCase() === 'nz';
+
+router.get('/ai-geocode/nz-local', platformOnly, async (_req,res)=>{
+  if(!isNZGeocode())return res.status(409).json({error:'Set geocoding country to New Zealand first'});
+  try {
+    res.json({config:nzLocalAI.config(),models:nzLocalAI.MODELS,status:await nzLocalAI.check(),metrics:nzLocalAI.snapshot()});
+  } catch (_) { res.status(500).json({error:'Could not load local AI settings'}); }
+});
+router.put('/ai-geocode/nz-local', platformOnly, async (req,res)=>{
+  if(!isNZGeocode())return res.status(409).json({error:'Set geocoding country to New Zealand first'});
+  const {enabled,model}=req.body||{};
+  if(typeof enabled!=='boolean'||!nzLocalAI.MODELS.includes(model))
+    return res.status(400).json({error:'Invalid local AI configuration'});
+  try {
+    if(enabled){
+      if(require('../services/webUpdateJob').busy())return res.status(409).json({error:'Wait until maintenance finishes'});
+      const status=await nzLocalAI.check();
+      if(!status.connected||!status.installed.includes(model))return res.status(409).json({error:'Install the selected local model first'});
+      if(!isNZGeocode())return res.status(409).json({error:'Geocoding country changed'});
+    }
+    const config=nzLocalAI.configure({enabled,model});
+    addAuditLog(req.session?.username||'admin','local_ai.config',`enabled=${enabled} model=${model}`);
+    res.json({ok:true,config});
+  } catch (_) { res.status(500).json({error:'Could not save local AI settings'}); }
+});
+router.post('/ai-geocode/nz-local/test', platformOnly, async (_req,res)=>{
+  if(!isNZGeocode())return res.status(409).json({error:'Set geocoding country to New Zealand first'});
+  try { res.json(await nzLocalAI.test()); }
+  catch (_) { res.status(500).json({error:'Local AI test failed'}); }
+});
 
 router.get('/ai-geocode/config', platformOnly, (_req, res) => {
   try {
     const cfg = aiGeocode.getConfig();
     // Never send key values to the frontend — send only whether they are set and from where
     res.json({
+      geocodeCountry:  _gs('site_settings', {}).geocodeCountry || '',
       provider:        cfg.provider,
       groqKeySaved:    !!cfg.groqKey,
       groqKeySource:   process.env.GROQ_API_KEY   ? 'env' : (cfg.groqKey   ? 'db' : 'none'),
@@ -1215,11 +1251,13 @@ router.put('/ai-geocode/config', platformOnly, (req, res) => {
 });
 
 router.get('/ai-geocode/status', platformOnly, async (_req, res) => {
+  if(isNZGeocode())return res.json({provider:'none',nzOffline:true});
   try { res.json(await aiGeocode.checkStatus()); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 router.post('/ai-geocode/test', platformOnly, async (req, res) => {
+  if(isNZGeocode())return res.status(409).json({error:'Use the NZ local AI synthetic test'});
   try {
     const text = (req.body.text || '').trim();
     if (!text) return res.status(400).json({ error: 'text is required' });

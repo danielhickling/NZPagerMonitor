@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import NzLocalAiConfig from './NzLocalAiConfig';
 import { Brain, Save, Play, RefreshCw, ExternalLink,
          CheckCircle, XCircle, AlertCircle, Info } from 'lucide-react';
 
@@ -17,6 +18,7 @@ const api  = async (m, p, b) => {
 };
 
 const DEFAULTS = {
+  geocodeCountry: null,
   provider:       'none',
   // Keys are never returned from the server — inputs always start empty.
   // groqKeySaved / openaiKeySaved / hereKeySaved booleans come from the GET response.
@@ -198,7 +200,7 @@ export default function AiGeocodeConfig() {
   }, []);
 
   useEffect(() => { loadConfig(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (cfg.provider !== 'none') loadStatus(); }, [cfg.provider]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (cfg.geocodeCountry !== null && String(cfg.geocodeCountry).toLowerCase() !== 'nz' && cfg.provider !== 'none') loadStatus(); }, [cfg.provider, cfg.geocodeCountry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveGeocode = async () => {
     setSavingGeocode(true);
@@ -224,7 +226,7 @@ export default function AiGeocodeConfig() {
   };
 
   const test = async () => {
-    if (!testText.trim()) return flash('err', 'Enter a test message');
+    if (!String(testText||'').trim()) return flash('err', 'Enter a test message');
     setTesting(true);
     setTestResult(null);
     try {
@@ -236,6 +238,8 @@ export default function AiGeocodeConfig() {
 
   const set = (k, v) => setCfg(c => ({ ...c, [k]: v }));
 
+  if(cfg.geocodeCountry===null)return <div><Flash msg={msg}/><button className="pm-btn" onClick={loadConfig}>Load AI settings</button></div>;
+  if(String(cfg.geocodeCountry).toLowerCase()==='nz')return <NzLocalAiConfig api={api}/>;
   return (
     <div style={{ maxWidth: '600px' }}>
       {/* Header */}

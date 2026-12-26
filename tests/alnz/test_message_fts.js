@@ -120,3 +120,22 @@ test('POCSAG unit property reference is approximate and cannot overwrite an exac
  assert.equal(saveResolvedLocation(db,id,'revised unit',property),null);
  db.close();
 });
+
+test('AI-assisted pin cannot overwrite an existing location; exact and deterministic results take priority',()=>{
+ const {saveResolvedLocation,updateDecodedMessage}=require('../../backend/src/services/messageLocation');
+ const db=fixture();initializeMessageFts(db);
+ const id=add(db,'fictional address');
+ const ai={lat:-40,lng:174,provider:'linz_local_ai'};
+ const reference={lat:-40.1,lng:174,provider:'linz_road_reference'};
+ const exact={lat:-40.2,lng:174,provider:'linz'};
+ assert.equal(saveResolvedLocation(db,id,'fictional address',ai).location_approximate,2);
+ assert.equal(saveResolvedLocation(db,id,'fictional address',ai),null);
+ assert.equal(updateDecodedMessage(db,id,'revised address','raw').lat,null);
+ assert.equal(saveResolvedLocation(db,id,'fictional address',ai),null);
+ assert.equal(saveResolvedLocation(db,id,'revised address',ai).location_approximate,2);
+ assert.equal(saveResolvedLocation(db,id,'revised address',reference).location_approximate,1);
+ assert.equal(saveResolvedLocation(db,id,'revised address',ai),null);
+ assert.equal(saveResolvedLocation(db,id,'revised address',exact).location_approximate,0);
+ assert.equal(saveResolvedLocation(db,id,'revised address',ai),null);
+ db.close();
+});

@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--019-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--020-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261226-019** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261227-020** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,20 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 020: optional local AI address assistance
+
+Open **Settings → Site → AI Geocode** with New Zealand selected as the
+geocoding country. The NZ-specific panel replaces the inherited cloud
+provider options for NZ. Optional Ollama address-format assistance runs
+only after the existing NZ parsers and offline LINZ cannot map an eligible
+numbered address. A constrained, evidence-preserving repair must produce a
+unique local LINZ address match; resulting pins are explicitly approximate.
+No raw pager narrative is sent to the model, and inference does not delay
+normal reception or notifications. Disabled by default; no database schema
+change. No new dependency is installed by the web updater.
+
+See the [one-time local Ollama setup and limitations](docs/alnz/UPGRADE_020.md).
 
 ## Build 019: update changelog and service restart confirmation
 

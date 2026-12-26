@@ -3,6 +3,13 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-020
+- Add opt-in NZ local Ollama assistance under Settings → Site → AI Geocode, replacing inherited cloud controls for the NZ geocoding country. Retain prior legacy settings but do not use or probe those providers in NZ forward geocoding.
+- Try a constrained formatting repair only after ordinary NZ geocoding fails for eligible numbered FLEX or POCSAG address fields. Reject changed numbers, spelling, locality, partial messages, ambiguous/unavailable LINZ results and unsupported formats; accept only unique offline LINZ matches.
+- Label AI-assisted pins as unverified approximate references; never replace existing mapped coordinates with AI, never include the inferred location in external notification links, and clear the pin when the underlying message changes.
+- Keep AI outside the normal notification path, with resource/maintenance skips, one in-flight job, bounded timeouts, a rate limit and cooldown. Add runtime status, aggregate counters and synthetic testing without sending actual pager content.
+- Document one-time local-only Ollama setup, small-model choices and limitations; add regression tests. No MPDS interpretation, historical bulk enrichment, automatic Ollama downloads or new privileged commands from the web UI.
+
 ## 20261226-019
 - Display NZ release changes in Settings → System → Update: candidate build, all newer numbered releases since the running build (bounded preview), installed notes and a link to the full commit-pinned changelog. Missing or unverified notes never block update checks.
 - Correct false restart failure reporting when systemd stops its own synchronous restart helper. Preserve the durable restart marker during shutdown; confirm the exact staged commit on startup before optional dependency maintenance. Reconcile recent matching legacy restart errors only after checkout verification.

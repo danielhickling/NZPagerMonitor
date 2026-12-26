@@ -43,6 +43,7 @@ const cases = [
   assert(!isServerUnitAddress(m,'au'));
   assert(!isServerUnitAddress({...m,protocol:'FLEX'},'nz'));
   assert.equal(approximateLocationLabel(m),'Approximate property location');
+  assert.equal(approximateLocationLabel({...m,location_approximate:2}),'AI-assisted LINZ match — verify location');
   assert.equal(approximateLocationLabel({...m,protocol:'FLEX'}),'Approximate street reference');
  }],
  ['Precise pin wins over newer approximation for the same incident',()=>{

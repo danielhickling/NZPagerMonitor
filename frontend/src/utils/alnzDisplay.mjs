@@ -49,6 +49,7 @@ export function isServerUnitAddress(message, countryCode) {
     /\bFlat\s*\/\s*Unit\s*:\s*\/?\s*[A-Z0-9]{1,12}\s*\/\s*\d+[A-Z]?\s+/i.test(String(message.message || ''));
 }
 export function approximateLocationLabel(message) {
+  if(Number(message.location_approximate)===2)return 'AI-assisted LINZ match — verify location';
   return /^POCSAG(?:512|1200|2400)?$/i.test(String(message.protocol || ''))
     ? 'Approximate property location' : 'Approximate street reference';
 }

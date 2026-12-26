@@ -673,7 +673,7 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
               {msg.message || t('mapView.noText')}
             </div>
             <div style={{ fontFamily:'monospace', fontSize:'0.65rem', color:'var(--text-3)', marginTop:'0.15rem' }}>
-              {msg.location_approximate && <span style={{ color:'var(--accent-amber)' }}>Approx. street reference · </span>}
+              {msg.location_approximate && <span style={{ color:'var(--accent-amber)' }}>{approximateLocationLabel(msg)} · </span>}
               {msg.lat?.toFixed(6)}, {msg.lng?.toFixed(6)}
             </div>
           </div>

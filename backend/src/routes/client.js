@@ -75,7 +75,11 @@ router.post('/message', requireClientKey, (req, res) => {
             const revised = parseLocation(message || '', 'nz', null, protocol);
             if (String(protocol).toUpperCase() === 'FLEX' || revised.candidates?.alnzPocsagIntersections || revised.candidates?.alnzPocsagUnit || revised.candidates?.nzPocsagRoad) geocodeAddress(revised.candidates || [], 'nz', message || '', null)
               .then(result => {
-                if (!result) return;
+                if (!result) {
+                  void require('../services/nzLocalAI').enrichMessage(id,{text:message||'',protocol:protocolName,country:'nz',
+                    candidates:revised.candidates,partial:multipartStatus==='partial'||multipartStatus==='inferred'});
+                  return;
+                }
                 const patch = require('../services/database').saveResolvedLocation(id, message || '', result);
                 if (patch) broadcast({ type: 'message_location', id, ...patch });
               }).catch(e => logger.warn('Revised message geocoding failed: ' + e.message));
@@ -131,6 +135,10 @@ router.post('/message', requireClientKey, (req, res) => {
       let coordsPatch = null;
       if (!lat) {
         const result = await geocodeAddress(location.candidates || [], geocodeCountry, message, homeHint).catch(() => null);
+        if (!result && String(geocodeCountry).toLowerCase()==='nz') {
+          void require('../services/nzLocalAI').enrichMessage(id,{text:message||'',protocol:protocolName,country:geocodeCountry,
+            candidates:location.candidates,partial:multipartStatus==='partial'||multipartStatus==='inferred'});
+        }
         if (result) {
           try {
             const patch = require('../services/database').saveResolvedLocation(id, message || '', result);

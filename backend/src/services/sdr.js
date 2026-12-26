@@ -676,7 +676,11 @@ function handleLine(line, sourceId = 'sdr', receiver = {}) {
           const revised = parseLocation(parsed.message, 'nz', null, parsed.protocol);
           if (String(parsed.protocol).toUpperCase() === 'FLEX' || revised.candidates?.alnzPocsagIntersections || revised.candidates?.alnzPocsagUnit || revised.candidates?.nzPocsagRoad) geocodeAddress(revised.candidates || [], 'nz', parsed.message, null)
             .then(result => {
-              if (!result) return;
+              if (!result) {
+                void require('./nzLocalAI').enrichMessage(id,{text:parsed.message,protocol:parsed.protocol,country:'nz',
+                  candidates:revised.candidates,partial:parsed.linkIncomplete||parsed.multipart_status==='partial'||parsed.multipart_status==='inferred'});
+                return;
+              }
               const patch = require('./database').saveResolvedLocation(id, parsed.message, result);
               if (patch) broadcast({ type: 'message_location', id, ...patch });
             }).catch(e => logger.warn('Revised message geocoding failed: ' + e.message));
@@ -719,6 +723,10 @@ function handleLine(line, sourceId = 'sdr', receiver = {}) {
     let coordsPatch = null;
     if (!lat && !parsed.linkIncomplete && parsed.multipart_status !== 'inferred') {
       const result = await geocodeAddress(location.candidates || [], geocodeCountry, parsed.message, homeHint).catch(() => null);
+      if (!result && String(geocodeCountry).toLowerCase()==='nz') {
+        void require('./nzLocalAI').enrichMessage(id,{text:parsed.message,protocol:parsed.protocol,country:geocodeCountry,
+          candidates:location.candidates,partial:parsed.linkIncomplete||parsed.multipart_status==='partial'||parsed.multipart_status==='inferred'});
+      }
       if (result) {
         try {
           const patch = require('./database').saveResolvedLocation(id, parsed.message, result);

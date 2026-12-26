@@ -312,7 +312,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
               {msg.multipart_status && <Field label="Multipart status" v={msg.multipart_status==='verified'?'Joined — matching incident ID':msg.multipart_status==='inferred'?'Joined — inferred, verify before use':'Partial message'} />}
 
               {(geoResult || (msg.lat && msg.lng)) && (
-                <Field label={(geoResult ? geoResult.location_approximate : msg.location_approximate) ? approximateLocationLabel(msg) : t('messageRow.field.location')} mono
+                <Field label={(geoResult ? geoResult.location_approximate : msg.location_approximate) ? approximateLocationLabel(geoResult ? {...msg,location_approximate:geoResult.location_approximate} : msg) : t('messageRow.field.location')} mono
                   v={geoResult
                     ? `${geoResult.lat.toFixed(5)}, ${geoResult.lng.toFixed(5)}`
                     : `${msg.lat.toFixed(5)}, ${msg.lng.toFixed(5)}`} />
@@ -408,7 +408,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
                 </div>
                 {geoResult && (
                   <div style={{ fontSize:'0.68rem', fontFamily:'monospace', color:'var(--accent-green,#4ade80)' }}>
-                    {geoResult.location_approximate ? approximateLocationLabel(msg) + ' — ' : ''}{geoResult.lat.toFixed(5)}, {geoResult.lng.toFixed(5)}
+                    {geoResult.location_approximate ? approximateLocationLabel({...msg,location_approximate:geoResult.location_approximate}) + ' — ' : ''}{geoResult.lat.toFixed(5)}, {geoResult.lng.toFixed(5)}
                     {geoResult.query && <span style={{ color:'var(--text-3)', marginLeft:'0.5rem' }}>— {geoResult.query}</span>}
                   </div>
                 )}

@@ -53,17 +53,18 @@ self.addEventListener('push', e => {
 
   e.waitUntil((async () => {
     const isTest = data.tag === 'pm-test';
+    const isHealth = data.data?.kind === 'system_health';
 
     // For normal messages: skip push if the app is currently visible in any window
     // — the in-page WebSocket notification will handle it, avoiding duplicates on PC.
     // Use visibilityState so minimised/background tabs still receive the push.
     // Always show test pushes so the user can confirm push works on each device.
     const winClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (!isTest && winClients.some(c => c.visibilityState === 'visible')) return;
+    if (!isTest && !isHealth && winClients.some(c => c.visibilityState === 'visible')) return;
 
-    if (!isTest) {
+    if (!isTest && !isHealth) {
       const shown = await self.registration.getNotifications();
-      const individual = shown.filter(n => n.tag && n.tag !== BURST_SUMMARY_TAG);
+      const individual = shown.filter(n => n.tag && n.tag !== BURST_SUMMARY_TAG && n.data?.kind !== 'system_health');
       if (individual.length >= BURST_THRESHOLD) {
         const summary = shown.find(n => n.tag === BURST_SUMMARY_TAG);
         const count = (summary?.data?.count || individual.length) + 1;

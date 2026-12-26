@@ -3,6 +3,12 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261226-018
+- Add platform-admin System Health dashboard combining existing receiver/protocol diagnostics, decoder quality, actual automatic receiver respawns, uptime, host CPU/memory/temperature/power, live/database filesystem capacity, installed dependency inventory, web update result and aggregate geocoding outcomes.
+- Add transition-based configurable health alerts and restoration notices through existing SMTP, Web Push/FCM, Discord and explicitly selected webhook integrations. External alerts off by default; authenticated account/organisation scope, destination reapproval, durable deduplication and rate limits. No paging content or address data in health notifications.
+- Add a background read-only SQLite quick check of live/archive databases, scheduled daily with a manual web action. No database repairs or new schema. Unknown measurements and maintenance suppress inappropriate recovery/outage notifications.
+- Add health condition, persistence, notification routing, synthetic SQLite and integration tests. No change to RF frequencies, decoding formats, geocoding rules, existing pager notifications or updater permissions.
+
 ## 20261226-017
 - Add opt-in local protocol supervision by receiver identity, tuned frequency and decoder protocol. Treat FLEX_NEXT as FLEX; record accepted decoder activity ahead of deduplication, feed filters and storage.
 - Add a platform-admin supervision page with independent timeouts, live status, last decode, durable outage/restoration history and timed maintenance pause. Automatic web maintenance suspension and fresh grace after pauses or pipeline restarts.

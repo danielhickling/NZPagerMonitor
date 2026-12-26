@@ -16,6 +16,7 @@ const { loadSdrConfigIntoEnv, getDongleConfigs, getMessageNormalizations } = req
 const { resolveDeviceIndex } = require('./rtlDevices');
 const logger = require('../utils/logger');
 const protocolSupervision = require('./protocolSupervision');
+const {recordRestart} = require('./healthMetrics');
 const { recordDecoded, recordFailure } = require('./receiverDiagnostics');
 const multipart = require('./flexMultipart').createMultipart({
   allowAdjacent: process.env.NZ_FLEX_MULTIPART_INFER === 'true'
@@ -355,6 +356,7 @@ function spawnAudioSource(dongle, label) {
 }
 
 // ── State ─────────────────────────────────────────────────────────────────────
+let expectedRunning  = false; // intentional stop is not an outage
 let stopping         = false;   // true while we are intentionally tearing down
 let restartTimer     = null;
 let consecutiveFails = 0;
@@ -370,7 +372,7 @@ const sdrStatus = {
   freq: '', protocols: [],
 };
 
-function getStatus() { return { ...sdrStatus, protocolAlerts: protocolSupervision.alerts() }; }
+function getStatus() { return { ...sdrStatus, expectedRunning, protocolAlerts: protocolSupervision.alerts() }; }
 function getLogs()   { return [...logBuffer]; }
 
 const tuneKey = value => String(value||'').split(':').map(v=>v.trim()).join(':');
@@ -427,8 +429,9 @@ function killOwnProcesses() {
 }
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-async function startSdrPipeline() {
+async function startSdrPipeline({recovery=false}={}) {
   if (stopping) return;
+  expectedRunning=true;
 
   killOwnProcesses();
   stopMultiDonglePipelines();
@@ -450,6 +453,7 @@ async function startSdrPipeline() {
     const dongles = await Promise.all(rawDongles.map(resolveDongleDevice));
     if (myGen !== generation) return; // superseded while we were enumerating hardware
     donglePipelines       = dongles.map((d, i) => spawnDonglePipeline(d, `[dongle-${d.device ?? i}]`, myGen));
+    if(recovery)for(const d of dongles)recordRestart(buildDongleSourceId(d));
     sdrStatus.running     = false;
     sdrStatus.startedAt   = new Date().toISOString();
     sdrStatus.error       = null;
@@ -486,6 +490,7 @@ async function startSdrPipeline() {
 
     logger.info(`Spawned rtl_fm PID=${rtlProc.pid}  multimon-ng PID=${mmonProc.pid}`);
     registerSource('sdr');
+    if(recovery)recordRestart('sdr');
 
     const rtlTap = new PassThrough();
     let lastRtlMs = Date.now();
@@ -589,6 +594,7 @@ async function startSdrPipeline() {
 
 // ── Stop (intentional) ────────────────────────────────────────────────────────
 function stopSdrPipeline() {
+  expectedRunning=false;
   stopping = true;
   ++generation; // Intentional teardown must not count or restart stale child events.
   multipart.clear();
@@ -605,7 +611,7 @@ function stopSdrPipeline() {
 }
 
 // ── Restart (manual, from admin panel) ───────────────────────────────────────
-async function restartSdrPipeline() {
+async function restartSdrPipeline({recovery=false}={}) {
   logger.info('Receiver restart…');
   stopping = true;
   const restartGen = ++generation;
@@ -618,7 +624,7 @@ async function restartSdrPipeline() {
   await sleep(1500);
   if (generation !== restartGen) return;
   stopping = false;
-  await startSdrPipeline();
+  await startSdrPipeline({recovery});
 }
 
 // ── Auto-restart after unexpected exit ────────────────────────────────────────
@@ -632,7 +638,7 @@ function scheduleRestart() {
   logger.info(`Auto-restart in ${Math.round(delay / 1000)}s (attempt ${consecutiveFails})`);
   restartTimer = setTimeout(async () => {
     restartTimer = null;
-    await startSdrPipeline();
+    await startSdrPipeline({recovery:true});
   }, delay);
 }
 
@@ -845,6 +851,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
         const idx2=donglePipelines.findIndex(p=>p.state===state);
         if(idx2===-1)return;
         donglePipelines[idx2]=spawnDonglePipeline(resolved,label,myGen);
+        recordRestart(dongleSourceId);
         broadcastDongleStatus();
       }catch(e){
         if(myGen===generation&&!stopping){
@@ -919,7 +926,7 @@ function restartSupervisedReceiver(source,frequency){
   const matches=getReceiverHealth().filter(r=>r.source_id===source && r.frequency===frequency);
   if(matches.length!==1||!matches[0].running||!matches[0].restartable)return false;
   if(source==='sdr'&&!donglePipelines.length&&rtlProc){
-    restartSdrPipeline().catch(e=>logger.error('Protocol receiver restart failed: '+e.message));
+    restartSdrPipeline({recovery:true}).catch(e=>logger.error('Protocol receiver restart failed: '+e.message));
     return true;
   }
   const matchesP=donglePipelines.filter(p=>buildDongleSourceId(p.cfg)===source&&p.tunedFrequency===frequency);

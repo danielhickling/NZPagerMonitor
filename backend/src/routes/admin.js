@@ -154,6 +154,28 @@ router.put('/sdr/dongles',  platformOnly, (req, res)  => {
   } catch(e){ res.status(500).json({error:e.message}); }
 });
 
+// Platform infrastructure health. Never expose payload content or notification secrets.
+const systemHealth=require('../services/systemHealth');
+router.get('/system/health',platformOnly,(req,res)=>{
+  try{res.setHeader('Cache-Control','no-store');res.json(systemHealth.snapshot(req.session));}
+  catch(_){res.status(503).json({error:'System health unavailable'});}
+});
+router.put('/system/health/config',platformOnly,(req,res)=>{
+  try{
+    const result=systemHealth.configure(req.body,req.session);
+    addAuditLog(req.session.username,'health.configure',result.config.enabled?'External alerts enabled':'External alerts disabled');
+    res.json(result);
+  }catch(e){res.status(400).json({error:e.message});}
+});
+router.post('/system/health/test',platformOnly,async(req,res)=>{
+  try{const result=await systemHealth.test(req.session);addAuditLog(req.session.username,'health.test',null);res.json(result);}
+  catch(e){res.status(400).json({error:e.message});}
+});
+router.post('/system/health/integrity',platformOnly,(req,res)=>{
+  try{systemHealth.requestIntegrity();addAuditLog(req.session.username,'health.integrity',null);res.status(202).json({ok:true});}
+  catch(e){res.status(409).json({error:e.message});}
+});
+
 // ── System ────────────────────────────────────────────────────────────────────
 router.get('/system', platformOnly, (_req, res) => {
   let disk = null;

@@ -44,6 +44,10 @@ export const deleteAlias   = (capcode)        => req('DELETE', `/api/aliases/${c
 const A = (method, path, body) => req(method, path, body, true);
 
 export const adminFetchSystem       = () => A('GET', '/admin/system');
+export const adminFetchSystemHealth = () => A('GET','/admin/system/health');
+export const adminSaveSystemHealth = body => A('PUT','/admin/system/health/config',body);
+export const adminTestSystemHealth = () => A('POST','/admin/system/health/test');
+export const adminCheckSystemIntegrity = () => A('POST','/admin/system/health/integrity');
 export const adminFetchDependencyInventory = () => A('GET', '/admin/update/dependencies');
 export const adminFetchReceiverHealth = (hours=24) => A('GET', '/admin/sdr/health?hours='+(hours===168?168:24));
 export const adminFetchProtocolSupervision = () => A('GET','/admin/sdr/protocol-supervision');

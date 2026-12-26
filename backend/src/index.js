@@ -10,6 +10,7 @@ const { initAudioSourceWs } = require('./services/audioRelay');
 const discordRelay = require('./services/discordRelay');
 const { startSdrPipeline, stopSdrPipeline } = require('./services/sdr');
 const protocolSupervision = require('./services/protocolSupervision');
+const systemHealth = require('./services/systemHealth');
 const { startDeadAirCheck }     = require('./services/deadair');
 const { startArchiveScheduler } = require('./services/archive');
 const arsoWeather               = require('./services/arsoWeather');
@@ -217,6 +218,7 @@ async function main() {
     logger.warn('SDR pipeline disabled (DISABLE_SDR=true)');
   }
 
+  systemHealth.start();
   startDeadAirCheck();
   startArchiveScheduler();
   arsoWeather.start();
@@ -229,6 +231,7 @@ async function main() {
 
   const shutdown = sig => {
     logger.info(`${sig} received`);
+    systemHealth.stop();
     protocolSupervision.stop();
     stopSdrPipeline();
     receiverDiagnostics.stopDiagnostics();

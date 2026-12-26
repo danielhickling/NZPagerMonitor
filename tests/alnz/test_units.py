@@ -61,6 +61,9 @@ class UnitLookup(unittest.TestCase):
         utils.mkdir(parents=True)
         for name in ['parseLocation.js','nzPocsagIntersection.js','nzPocsagRoad.js','nzLinzGeocode.js','nzFenzGeocode.js']:
             shutil.copyfile(ROOT/'src/utils'/name,utils/name)
+        services=self.root/'src/services'
+        services.mkdir(parents=True)
+        shutil.copyfile(ROOT/'src/services/healthMetrics.js',services/'healthMetrics.js')
         shutil.copyfile(ROOT/'data/linz/nz_linz.py',self.linz/'nz_linz.py')
         shutil.copyfile(ROOT/'data/linz/nz_fenz_geocode.py',self.linz/'nz_fenz_geocode.py')
         js="""const p=require(process.argv[1]);

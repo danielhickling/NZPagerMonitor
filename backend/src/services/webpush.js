@@ -131,4 +131,22 @@ async function _send(sub, payload) {
   }
 }
 
-module.exports = { initWebPush, getPublicKey, saveSubscription, removeSubscription, listSubscriptions, removeSubscriptionById, sendPushPerUser, _matchesPushPrefs, _matchesAlertPrefs };
+// Explicitly opted-in, platform-admin-only system notification. This path
+// bypasses pager CAPCODE filters but never selects other users or broadcasts.
+async function sendHealthPush(userId,payload) {
+  if(!webpush)return {accepted:0,total:0,available:false};
+  const rows=getDb().prepare('SELECT endpoint,p256dh,auth FROM push_subscriptions WHERE user_id=? ORDER BY id DESC LIMIT 8').all(userId);
+  const results=await Promise.allSettled(rows.map(async sub=>{
+    try{
+      await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},
+        JSON.stringify(payload),{TTL:3600,urgency:'normal',timeout:10000});
+      return true;
+    }catch(e){
+      if(e.statusCode===410||e.statusCode===404)try{removeSubscription(sub.endpoint);}catch(_){}
+      return false;
+    }
+  }));
+  return {accepted:results.filter(r=>r.status==='fulfilled'&&r.value===true).length,total:rows.length,available:true};
+}
+
+module.exports = { sendHealthPush, initWebPush, getPublicKey, saveSubscription, removeSubscription, listSubscriptions, removeSubscriptionById, sendPushPerUser, _matchesPushPrefs, _matchesAlertPrefs };

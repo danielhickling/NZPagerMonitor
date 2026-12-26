@@ -35,6 +35,8 @@ echo "=== Receiver health and persistence ==="
 node --test tests/alnz/test_receiver_health.js
 echo "=== Per-protocol supervision ==="
 node --test tests/alnz/test_protocol_supervision.js
+echo '=== Consolidated system health ==='
+node --test tests/alnz/test_system_health.js
 echo '=== Map display ==='
 node tests/alnz/test_display.mjs
 echo '=== Feed pause and capcode entry ==='

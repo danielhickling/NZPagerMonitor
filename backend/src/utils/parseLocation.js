@@ -863,7 +863,7 @@ async function _geocode(query, countryCode, homeHint = null) {
 // homeHint (optional): {name, municipality, lat, lng} home place of the reporting
 // unit's alias (see aliasPlace.js) — fills in the settlement when the AI extracts
 // a street but no settlement, and biases the HERE geocoder call by proximity.
-async function geocodeAddress(candidates, countryCode = 'si', originalText = null, homeHint = null) {
+async function geocodeAddressInternal(candidates, countryCode = 'si', originalText = null, homeHint = null) {
   // ALNZ LINZ integration 001: NZ forward geocoding is offline only.
   if (String(countryCode).toLowerCase() === 'nz') {
     if (Array.isArray(candidates) && candidates.alnzFenzContext) {
@@ -999,6 +999,20 @@ async function reverseGeocode(lat, lng) {
     }
   } catch { /* fall through */ }
   return _nominatimReverse(lat, lng);
+}
+
+// Record aggregate resolution outcomes without retaining any inputs. An
+// unresolved lookup may simply be a message without a usable location.
+async function geocodeAddress(...args) {
+  const metrics = require('../services/healthMetrics');
+  try {
+    const result = await geocodeAddressInternal(...args);
+    metrics.recordGeocode(result);
+    return result;
+  } catch (err) {
+    metrics.recordGeocode(null,true);
+    throw err;
+  }
 }
 
 module.exports = { parseLocation, geocodeAddress, reverseGeocode };

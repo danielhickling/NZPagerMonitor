@@ -10,6 +10,7 @@ import SdrControl     from './SdrControl.jsx';
 import ReceiverHealth from './ReceiverHealth.jsx';
 import ProtocolSupervision from './ProtocolSupervision.jsx';
 import SystemStats    from './SystemStats.jsx';
+import SystemHealth from './SystemHealth.jsx';
 import DbTools        from './DbTools.jsx';
 import NotifConfig    from './NotifConfig.jsx';
 import AliasManager   from './AliasManager.jsx';
@@ -81,6 +82,7 @@ const TABS = [
   { id:'aliases',     label:'Aliases',        icon:<Tag size={14}/> },
 
   { group: 'System' },
+  { id:'systemhealth', label:'System Health', icon:<Activity size={14}/>, platformOnly:true },
   { id:'system',      label:'System',          icon:<Server size={14}/>,     platformOnly: true },
   { id:'update',      label:'Update',          icon:<RefreshCw size={14}/>,  platformOnly: true },
   { id:'backup',      label:'Backup & Restore', icon:<HardDrive size={14}/>, platformOnly: true },
@@ -104,6 +106,7 @@ function TabContent({ tab, sdrStatus, serverStatus, onRulesChange, onGroupsChang
     case 'receiverhealth': return <ReceiverHealth />;
     case 'protocolsupervision': return <ProtocolSupervision />;
     case 'sdr':         return <SdrControl sdrStatus={sdrStatus} />;
+    case 'systemhealth': return <SystemHealth />;
     case 'system':      return <SystemStats serverStatus={serverStatus} />;
     case 'update':      return <UpdatePanel />;
     case 'db':          return <DbTools />;

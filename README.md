@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--017-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--018-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261226-017** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261226-018** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,25 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 018: consolidated system health and notifications
+
+Open **Admin → System → System Health** for receiver and per-protocol
+supervision, decoder quality, restart counts, application and dependency
+versions, host temperature, CPU, memory, disk and Pi power status, aggregate
+geocoding results, and read-only SQLite quick checks. The dashboard refreshes
+automatically; unavailable measurements are not treated as healthy.
+
+External health notifications are **disabled by default**. A platform
+administrator can choose event categories, thresholds and explicitly approved
+destinations: their account email, registered browser/Android devices,
+organisation Discord integration or one existing organisation webhook. Alerts
+contain health metadata only, not decoded pager messages or addresses.
+Outage/restoration transitions and delivery results are retained in bounded
+history; intentional stops and web maintenance do not trigger outage alerts.
+
+See the [Build 018 health setup and limitations](docs/alnz/UPGRADE_018.md).
+Install using **Admin → System → Update** on a canonical NZ installation.
 
 ## Build 017: independent protocol supervision
 

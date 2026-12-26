@@ -120,6 +120,9 @@ class Roads(unittest.TestCase):
                 shutil.copyfile(source/'src/utils'/name,utils/name)
             for name in ['nz_road_intersections.py','nz_linz.py']:
                 shutil.copyfile(source/'data/linz'/name,linz/name)
+            services=utils.parent/'services'
+            services.mkdir(parents=True)
+            shutil.copyfile(source/'src/services/healthMetrics.js',services/'healthMetrics.js')
             shutil.copyfile(db,linz/'nz_road_sections.db')
             js="""const p=require(process.argv[1]);
 (async()=>{

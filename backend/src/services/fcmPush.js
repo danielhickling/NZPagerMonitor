@@ -143,4 +143,21 @@ async function _send(token, { title, body, tag, data, channelId = 'pm_messages' 
   }
 }
 
-module.exports = { initFcm, saveToken, removeToken, listTokens, removeTokenById, sendFcmPerUser, sendAlertPerUser, sendTest };
+async function sendHealthPush(userId,payload) {
+  if(!app)return {accepted:0,total:0,available:false};
+  const rows=getDb().prepare('SELECT token FROM fcm_tokens WHERE user_id=? ORDER BY id DESC LIMIT 8').all(userId);
+  const results=await Promise.allSettled(rows.map(async row=>{
+    try{
+      await admin.messaging(app).send({token:row.token,
+        notification:{title:payload.title,body:payload.body},data:{kind:'system_health'},
+        android:{priority:'normal',collapseKey:payload.tag,notification:{channelId:'pm_messages',tag:payload.tag}}});
+      return true;
+    }catch(e){
+      if(['messaging/registration-token-not-registered','messaging/invalid-registration-token'].includes(e.code))try{removeToken(row.token);}catch(_){}
+      return false;
+    }
+  }));
+  return {accepted:results.filter(r=>r.status==='fulfilled'&&r.value===true).length,total:rows.length,available:true};
+}
+
+module.exports = { sendHealthPush, initFcm, saveToken, removeToken, listTokens, removeTokenById, sendFcmPerUser, sendAlertPerUser, sendTest };

@@ -127,7 +127,9 @@ async function main() {
   app.get('/health', (_req, res) => {
     try {
       const { getStats } = require('./services/database');
-      const { getStatus } = require('./services/sdr');
+      const { getStatus, getReceiverHealth } = require('./services/sdr');
+      const dependency = require('./services/dependencyRuntime').runtimeStatus();
+      const receivers = getReceiverHealth();
       const stats  = getStats();
       const sdr    = getStatus();
       const mem    = process.memoryUsage();
@@ -137,6 +139,8 @@ async function main() {
         ok:      true,
         status:  'healthy',
         ...require('./services/nzUpdate').installed,
+        dependencyStack: dependency.id,
+        dependencyMode: dependency.mode,
         version: require('../package.json').version,
         uptime: {
           seconds: Math.floor(uptime),
@@ -149,6 +153,8 @@ async function main() {
         },
         sdr: {
           running:     sdr.running ?? false,
+          configured:  receivers.length,
+          ready:       receivers.filter(r=>r.running).length,
           lastMessage: sdr.lastMessage || null,
         },
         memory: {

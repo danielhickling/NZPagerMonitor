@@ -34,7 +34,7 @@ assert_service() {
   local root="$1"
   [[ "$(systemctl show -p WorkingDirectory --value pagermonitor)" == "$root/backend" ]] || die 'Unexpected service working directory.'
   [[ "$(systemctl show -p User --value pagermonitor)" == "$(id -un)" ]] || die 'Unexpected service user.'
-  systemctl is-active --quiet pagermonitor || die 'PagerMonitor is not running. Inspect service before migration/update.'
+  [[ "${2:-}" == allow-inactive ]] || systemctl is-active --quiet pagermonitor || die 'PagerMonitor is not running. Inspect service before migration/update.'
   [[ -f "$root/backend/.env" && ! -L "$root/backend/.env" && -f "$root/backend/data/pagermonitor.db" && ! -L "$root/backend/data/pagermonitor.db" && -d "$root/frontend/dist" ]] || die 'Expected normal local .env, database and frontend build.'
   [[ ! -L "$root/backend/data" ]] || die 'Data directory symlink needs a separately reviewed migration.'
   [[ -d "$root/backend/node_modules/dotenv" ]] || die 'Existing dotenv dependency is missing.'

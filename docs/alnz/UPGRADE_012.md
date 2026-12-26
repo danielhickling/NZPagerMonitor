@@ -45,7 +45,7 @@ changes or host upgrade happens in this release.
 
 Keep the inventory private if sharing screenshots: paths may reveal the host
 configuration. Use it to confirm the supported dependency maintenance path
-before introducing Build 013's update controls.
+before introducing Build 014's maintenance workflow. See [Build 014](UPGRADE_014.md).
 
 ## Verification
 

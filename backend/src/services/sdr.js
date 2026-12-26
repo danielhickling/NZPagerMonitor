@@ -20,15 +20,9 @@ const multipart = require('./flexMultipart').createMultipart({
   allowAdjacent: process.env.NZ_FLEX_MULTIPART_INFER === 'true'
 });
 
-// ── Regexes ───────────────────────────────────────────────────────────────────
-const EOT_RE      = /<EOT>|<NUL>|<STX>|<ETX>|\x04/gi;
-const POCSAG_RE   = /^(POCSAG\d+):\s*Address:\s*(\d+)\s+Function:\s*(\d)\s+(?:Alpha|Numeric|Skyper):\s*(.*)/i;
-// multimon-ng ≤ 1.x  →  "FLEX: 12345 [3] ALN message"
-const FLEX_RE_OLD = /^FLEX:\s*(\d+)\s*\[(\d)\]\s+(\w+)\s+(.*)/i;
-// multimon-ng ≥ 2.x  →  "FLEX|date|baud/lvl/pol/phase|cyc.frame|capcode|type|message"
-const FLEX_RE_NEW = /^FLEX\|[^|]+\|[^|]+\|[^|]+\|(\d+)\|(\w+)\|(.*)/i;
-// Map FLEX message-type letters → funcbits number (same scheme as old [N])
-const FLEX_TYPE_FUNC = { TON: 0, NUM: 1, SKY: 2, ALN: 3 };
+const {createLineParser} = require('../utils/decoderLine');
+const parseLine = createLineParser({normCapcode, getMessageNormalizations});
+const {spawnReceiver} = require('./dependencyRuntime');
 
 // ── Build CLI args from process.env ───────────────────────────────────────────
 function buildRtlFmArgs() {
@@ -355,7 +349,7 @@ function spawnAudioSource(dongle, label) {
     return { proc, dataStream, socket, voiceSockets, configPath };
   }
   const rtlArgs = buildRtlFmArgsForDongle(dongle);
-  const proc = spawn('rtl_fm', rtlArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawnReceiver('rtl_fm', rtlArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
   return { proc, dataStream: proc.stdout, rtlArgs };
 }
 
@@ -476,8 +470,8 @@ async function startSdrPipeline() {
   logger.info(`multimon-ng ${mmonArgs.join(' ')}`);
 
   try {
-    rtlProc  = spawn('rtl_fm',      rtlArgs,  { stdio: ['ignore', 'pipe', 'pipe'] });
-    mmonProc = spawn('multimon-ng', mmonArgs, { stdio: ['pipe',   'pipe', 'pipe'] });
+    rtlProc  = spawnReceiver('rtl_fm',      rtlArgs,  { stdio: ['ignore', 'pipe', 'pipe'] });
+    mmonProc = spawnReceiver('multimon-ng', mmonArgs, { stdio: ['pipe',   'pipe', 'pipe'] });
 
     logger.info(`Spawned rtl_fm PID=${rtlProc.pid}  multimon-ng PID=${mmonProc.pid}`);
     registerSource('sdr');
@@ -630,52 +624,6 @@ function scheduleRestart() {
   }, delay);
 }
 
-// ── Line parser ───────────────────────────────────────────────────────────────
-function cleanMessage(raw) {
-  let msg = raw.replace(EOT_RE, '').trim();
-  for (const { pattern, replace } of getMessageNormalizations()) {
-    try { msg = msg.replace(new RegExp(pattern, 'g'), replace); } catch (_) {}
-  }
-  return msg;
-}
-
-// Thin wrapper so multi-dongle spawner can call the same handler
-// ALNZ FLEX_NEXT support 001. Keep existing application protocol and capcode normalization.
-function parseFlexNextLine(line) {
-  const decoded = require('../utils/flexNextParser').parseFlexNext(line);
-  if (!decoded) return null;
-  return { protocol: 'FLEX', baud: null, capcode: normCapcode(decoded.capcode.trim()),
-    funcbits: decoded.funcbits, message: cleanMessage(decoded.message),
-    ...(decoded.linkIncomplete ? {linkIncomplete:true,multipart_status:'partial'} : {}) };
-}
-
-function parseLine(line) {
-  const next = parseFlexNextLine(line);
-  if (next) return { ...next, raw: line };
-  // Returns parsed object or null — same logic as handleLine but without side effects
-  const pm = POCSAG_RE.exec(line);
-  if (pm) {
-    const [, proto, capcode, funcStr, msgRaw] = pm;
-    const protocol = proto.toUpperCase();
-    return { protocol, baud: parseInt((protocol.match(/\d+/) || ['0'])[0], 10),
-      capcode: normCapcode(capcode.trim()), funcbits: parseInt(funcStr, 10), message: cleanMessage(msgRaw), raw: line };
-  }
-  // Try old format first, then new pipe-delimited format
-  const fmOld = FLEX_RE_OLD.exec(line);
-  if (fmOld) {
-    const [, capcode, funcStr, , msgRaw] = fmOld;
-    return { protocol: 'FLEX', baud: null, capcode: normCapcode(capcode.trim()),
-      funcbits: parseInt(funcStr, 10), message: cleanMessage(msgRaw), raw: line };
-  }
-  const fmNew = FLEX_RE_NEW.exec(line);
-  if (fmNew) {
-    const [, capcode, msgType, msgRaw] = fmNew;
-    return { protocol: 'FLEX', baud: null, capcode: normCapcode(capcode.trim()),
-      funcbits: FLEX_TYPE_FUNC[msgType] ?? 3, message: cleanMessage(msgRaw), raw: line };
-  }
-  return null;
-}
-
 // Alias so the multi-dongle spawner code compiles — sourceId is threaded through
 const handleDecodedMessage = (msg, sourceId = 'sdr', receiver = {}) => handleLine(msg.raw || '', sourceId, receiver);
 
@@ -797,7 +745,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
 
   // No POCSAG leg (voice-only airband dongle) → no multimon-ng process at all.
   const mmonArgs = dataStream ? buildMmonArgsForDongle(dongle) : null;
-  const mmon     = dataStream ? spawn('multimon-ng', mmonArgs, { stdio: ['pipe', 'pipe', 'pipe'] }) : null;
+  const mmon     = dataStream ? spawnReceiver('multimon-ng', mmonArgs, { stdio: ['pipe', 'pipe', 'pipe'] }) : null;
 
   if (dataStream && mmon) {
     const tap = new PassThrough();

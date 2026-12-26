@@ -3,6 +3,13 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261226-014
+- Native, operator-triggered dependency maintenance with official upstream stable numeric multimon-ng tag selection, exact source object verification, package-candidate checks, unprivileged source build and extraction of native SDR APT candidates into a private service-user stack.
+- Shared live/offline decoder line parser; exact synthetic file-to-parser POCSAG 512/1200/2400, FLEX and FLEX_NEXT gate, library resolution and descriptor enumeration checks. No RF transmit or real traffic test fixtures.
+- Atomic active/previous selection with durable pending marker, startup identity confirmation, all-local-pipeline health verification and restoration on failed activation; no host package or data rollback.
+- Read-only browser inventory reports active managed stack. Interactive SSH check/apply/rollback and optional application-plus-dependency workflow. No new web sudo, unattended upgrades, rtl_airband/client/Docker changes or full OS upgrade.
+- Build 015 remains planned for independent protocol supervision.
+
 ## 20261225-013
 - Accept the multimon-ng 1.6.1 timestamped FLEX_NEXT record format alongside the legacy format. Recognise ordinary alphanumeric, numeric, short/tone and group pages; retain the primary CAPCODE, original decoder line and FLEX protocol label.
 - Key local multipart handling by decoder format/mode rather than timestamp and keep incomplete decoder-link fragments out of inferred joining and automatic geocoding.

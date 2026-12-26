@@ -1,4 +1,4 @@
-const { spawn } = require('child_process');
+const { spawnReceiver } = require('./dependencyRuntime');
 const logger = require('../utils/logger');
 
 // rtl_test prints its "Found N device(s):" header purely from USB descriptor reads
@@ -28,7 +28,7 @@ function listAttachedDongles() {
     let done = false;
     let proc;
     try {
-      proc = spawn('rtl_test', ['-d', String(ENUM_DEVICE_INDEX)]);
+      proc = spawnReceiver('rtl_test', ['-d', String(ENUM_DEVICE_INDEX)]);
     } catch (e) {
       logger.warn(`rtl_test spawn failed: ${e.message}`);
       resolve([]);

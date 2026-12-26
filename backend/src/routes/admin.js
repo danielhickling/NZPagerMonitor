@@ -1239,7 +1239,7 @@ async function nzHostUpdateStatus() {
   }
   return info;
 }
-// Preparation for dependency maintenance: local, read-only cached versions.
+// Local, read-only system and managed dependency inventory (maintenance is SSH-only).
 router.get('/update/dependencies', platformOnly, async (_req,res) => {
   try {
     res.setHeader('Cache-Control','no-store');

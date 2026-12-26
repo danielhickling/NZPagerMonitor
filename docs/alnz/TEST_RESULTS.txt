@@ -352,3 +352,15 @@ incomplete link fragments and rejection of unsupported records. Patched native
 parseLine and multipart mode identity tested; POCSAG parser regression passed.
 Upstream source tag 1.6.1 inspected; no live decoder, RF or Pi deployment test
 performed. No dependency or schema upgrade.
+
+Build 014 (2026-12-26): full source regression suite on Node 24 and Python 3.
+Ten new managed-runtime tests cover stable tag/candidate selection, downgrade
+and moved-tag rejection, private pointer/stack validation, system-tool fallback,
+exact shared parser verification and synthetic decoder command/input/output mocks,
+descriptor enumeration, runtime/build/all-pipeline health gating, rollback on
+failure, and SSH-only maintenance integration. The actual candidate compiler,
+APT downloads, libusb/RTL device enumeration, systemd switch and production Vite
+build were not run on this development host. On the supported native host,
+the maintenance script must pass real candidate file decoding, linker/USB
+checks and post-restart health checks before accepting a stack. No host package
+installation or upgrade was performed here.

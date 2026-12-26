@@ -1,5 +1,5 @@
 'use strict';
-// Read-only preflight. No network, sudo, package-cache refresh or installs.
+// Read-only preflight for system and application-managed dependencies. No network, sudo or installs.
 // A cached distribution candidate is not a promise of the latest upstream release.
 const fs = require('fs/promises');
 const {constants} = require('fs');
@@ -7,6 +7,7 @@ const path = require('path');
 const {execFile} = require('child_process');
 const {promisify} = require('util');
 const run = promisify(execFile);
+const {receiverCommand,runtimeStatus} = require('./dependencyRuntime');
 const PACKAGES = ['multimon-ng','rtl-sdr','librtlsdr0','libusb-1.0-0','rtl-airband','nodejs','npm','python3'];
 const BINARIES = ['multimon-ng','rtl_fm','rtl_test','rtl_airband','npm','python3'];
 
@@ -29,9 +30,9 @@ function parseMultimonHelp(output) {
   return {version:line?.[1]?.slice(0,100)||null,flexNext:protocols.length ? protocols.includes('FLEX_NEXT') : null};
 }
 
-async function command(file,args,{allowNonzero=false}={}) {
+async function command(file,args,{allowNonzero=false,env=process.env}={}) {
   try {
-    const {stdout,stderr} = await run(file,args,{timeout:2500,maxBuffer:128*1024,env:{...process.env,LC_ALL:'C'}});
+    const {stdout,stderr} = await run(file,args,{timeout:2500,maxBuffer:128*1024,env:{...env,LC_ALL:'C'}});
     return {text:stdout+'\n'+stderr,ok:true};
   } catch(e) {
     return {text:allowNonzero && typeof e.code==='number' && !e.killed ? (e.stdout||'')+'\n'+(e.stderr||'') : '',ok:false};
@@ -54,22 +55,24 @@ async function getInventory() {
   const policy = await command('apt-cache',['policy',...PACKAGES],{allowNonzero:true});
   const versions = parsePolicy(policy.text);
   const binaries = await Promise.all(BINARIES.map(async name=>{
-    const location = await executable(name);
+    const selected = receiverCommand(name);
+    const managed = selected.file !== name;
+    const location = managed ? selected.file : await executable(name);
     if (!location) return {name,path:null,owner:null,version:null};
-    const ownerResult = await command('dpkg-query',['-S',location]);
+    const ownerResult = managed ? {text:''} : await command('dpkg-query',['-S',location]);
     const owner = /^([a-z0-9+.-]+(?::[a-z0-9-]+)?):\s+\//m.exec(ownerResult.text)?.[1] || null;
     let version=null,flexNext=null;
     if (name==='multimon-ng') {
-      const help = await command(location,['-h'],{allowNonzero:true});
+      const help = await command(location,['-h'],{allowNonzero:true,env:selected.env});
       ({version,flexNext}=parseMultimonHelp(help.text));
     } else if (name==='npm' || name==='python3') {
       const info = await command(location,['--version']);
       version = info.ok ? /^(?:Python )?([0-9][\w.+~-]*)\s*$/m.exec(info.text)?.[1] || null : null;
     }
-    return {name,path:location,owner,version,flexNext};
+    return {name,path:location,owner,version,flexNext,managed};
   }));
   return {checkedAt:new Date().toISOString(),node:process.version,platform:process.platform,arch:process.arch,
-    aptCacheAvailable:policy.ok||Object.keys(versions).length>0,
+    runtime:runtimeStatus(),aptCacheAvailable:policy.ok||Object.keys(versions).length>0,
     packages:PACKAGES.map(name=>({name,...(versions[name]||{installed:null,candidate:null})})),binaries};
 }
 

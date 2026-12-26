@@ -49,14 +49,11 @@ for(const invalid of [
   modern.replace('0000123456','0000123456 0000123457')+'ALN|'+complete+'|sample',
 ]) assert.equal(parseFlexNext(invalid),null,invalid);
 console.log('Synthetic parser tests passed.');
-// Exercise the actual patched parseLine with original regexes, normalization stubs.
-const fs=require('node:fs'),vm=require('node:vm');
+// The live receiver and offline candidate test import this same parser.
+const fs=require('node:fs');
 const src=fs.readFileSync(require('node:path').join(__dirname,'../../backend/src/services/sdr.js'),'utf8');
-const regexBlock=src.slice(src.indexOf('const EOT_RE'),src.indexOf('// ── Build CLI args'));
-const parserBlock=src.slice(src.indexOf('function cleanMessage(raw)'),src.indexOf('// Alias so the multi-dongle spawner'));
-const context={normCapcode:s=>String(Number(s)),getMessageNormalizations:()=>[],
- require:n=>{assert.equal(n,'../utils/flexNextParser');return {parseFlexNext};}};
-vm.runInNewContext(regexBlock+'\n'+parserBlock+'\nthis.parse=parseLine;',context);
+const context={parse:require('../../backend/src/utils/decoderLine').createLineParser()};
+assert.match(src,/createLineParser\(\{normCapcode, getMessageNormalizations\}\)/);
 let raw=base+'5|ALN|3.0.K|TEST MESSAGE';
 let result=context.parse(raw);
 assert.equal(result.protocol,'FLEX');assert.equal(result.capcode,'123456');assert.equal(result.message,'TEST MESSAGE');assert.equal(result.raw,raw);

@@ -54,6 +54,32 @@ test('refuse unknown versions, decoder and package downgrades, and moved accepte
   assert.throws(()=>M.assertNotDowngraded({...plan,packages:{...plan.packages,'rtl-sdr':'1.0-1'}},stack,'1.6.10',ge),/downgrade rtl-sdr/);
   assert.throws(()=>M.assertNotDowngraded({...plan,hostVersions:{}},{id:'system'},'1.6.10',ge),/unknown/);
 });
+test('decoder help accepts the upstream exit 2 only with a valid informational banner',t=>{
+  const base=dir(t), file=path.join(base,'multimon-ng');
+  const runtime={id,mode:'managed',files:{'multimon-ng':file}};
+  function fixture(version,exit,protocols='POCSAG512 POCSAG1200 POCSAG2400 FLEX FLEX_NEXT',usage=true){
+    fs.writeFileSync(file,'#!/bin/sh\n[ "$1" = "-h" ] || exit 99\nprintf "%s\\n" "multimon-ng '+version+'" "Available demodulators: '+protocols+'" '+(usage?'"Usage: multimon-ng [file] ..." ':'')+'>&2\nexit '+exit+'\n',{mode:0o700});
+  }
+  for(const version of ['1.3.1','1.6.1']){
+    fixture(version,2);
+    assert.deepEqual(M.decoderHelp(runtime),{version,flexNext:true});
+  }
+  for(const exit of [0,1]){
+    fixture('1.6.1',exit);
+    assert.equal(M.decoderHelp(runtime).version,'1.6.1');
+  }
+  fixture('1.6.1',2,'POCSAG512 FLEX');
+  assert.deepEqual(M.decoderHelp(runtime),{version:'1.6.1',flexNext:false});
+  fixture('invalid',2);
+  assert.throws(()=>M.decoderHelp(runtime),/Unrecognised.*help/);
+  // A generic failure or malformed/truncated banner is still rejected.
+  fs.writeFileSync(file,'#!/bin/sh\necho "decoder failed" >&2\nexit 2\n');
+  assert.throws(()=>M.decoderHelp(runtime),/Unrecognised.*help/);
+  fixture('1.6.1',2,'POCSAG512 FLEX_NEXT',false);
+  assert.throws(()=>M.decoderHelp(runtime),/Unrecognised.*help/);
+  fixture('1.6.1',3);
+  assert.throws(()=>M.decoderHelp(runtime),/multimon-ng failed \(3\)/);
+});
 test('private selection captures only validated runtime, commands and libraries',t=>{
   const base=dir(t);
   assert.deepEqual(R.readSelection(base),R.systemSelection());

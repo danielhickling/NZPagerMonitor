@@ -90,7 +90,14 @@ function toolPath(name){
 }
 function decoderHelp(runtime){
   const c=R.commandFor('multimon-ng',runtime);
-  return parseMultimonHelp(run(c.file,['-h'],{env:c.env,accept:[0,1],timeout:10_000}).text);
+  // Upstream multimon-ng 1.3.1 and 1.6.1 return 2 for informational
+  // help, not a decoder failure. Permit it only for this specific probe,
+  // and require the actual version, demodulator list and usage banner.
+  const help=run(c.file,['-h'],{env:c.env,accept:[0,1,2],timeout:10_000});
+  const info=parseMultimonHelp(help.text);
+  if(!R.VERSION.test(info.version||'')||info.flexNext===null||!/^\s*Usage:/mi.test(help.text))
+    throw new Error('Unrecognised multimon-ng help output (exit '+help.status+'); cannot verify the decoder version');
+  return info;
 }
 function assertNotDowngraded(plan,active,version,comparePackage){
   if(!R.VERSION.test(version||'')||compareTags(plan.decoder.tag,version)<0)
@@ -106,7 +113,9 @@ function assertNotDowngraded(plan,active,version,comparePackage){
 function noDowngrade(plan,active){
   // Compare against both the active stack (if any) and retained host package
   // versions. Unknown source-built RTL tools require manual review, not replacement.
+  console.log('► Checking current decoder version and downgrade safeguards.');
   const version=decoderHelp(active).version;
+  console.log('Current multimon-ng version: '+version);
   if(active.mode==='system'){
     for(const name of ['rtl_fm','rtl_test']) {
       const f=toolPath(name);
@@ -352,5 +361,5 @@ async function main(mode){
   console.log('Previous runtime retained: '+before.active+'. Verify authorised live reception; synthetic files and USB checks are not RF tests.');
   } finally {if(aptWork)fs.rmSync(aptWork,{recursive:true,force:true});}
 }
-module.exports={prepareApt,latestStableTag,compareTags,candidatePlan,samePlan,assertNotDowngraded,acceptedFixture,smokeDecoder,parseEnumeration,isHealthy,waitHealthy,switchStack};
+module.exports={decoderHelp,prepareApt,latestStableTag,compareTags,candidatePlan,samePlan,assertNotDowngraded,acceptedFixture,smokeDecoder,parseEnumeration,isHealthy,waitHealthy,switchStack};
 if(require.main===module)main(process.argv[2]).catch(e=>{console.error('Dependency maintenance: '+e.message);process.exitCode=1;});

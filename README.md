@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--015-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--016-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261226-015** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261226-016** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,16 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 016: dependency update help-probe compatibility
+
+Fix receiver maintenance failing immediately after the private APT refresh
+with `multimon-ng failed (2)`. Upstream multimon-ng 1.3.1 and 1.6.1
+intentionally exit with code 2 for `-h`. The updater now recognises that
+informational exit only when the actual version, demodulator list and usage
+banner are present. All candidate version, downgrade, synthetic decoder,
+library and receiver activation checks remain enabled. Update through the
+System page, leaving receiver dependencies selected.
 
 ## Build 015: full application and receiver updates from the web interface
 

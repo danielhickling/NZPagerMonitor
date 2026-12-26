@@ -3,6 +3,10 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261226-016
+- Recognise multimon-ng's documented-in-source informational help exit status 2 during receiver dependency preflight and candidate verification. Require a valid numeric version, demodulator list and usage banner; preserve all downgrade and activation gates.
+- Add real subprocess fixture tests for older and current help formats, exit statuses and malformed output. No receiver configuration, database or permission changes.
+
 ## 20261226-015
 - System Update page supports application + receiver dependency updates by default, dependency-only updates and previous-runtime restoration. Background jobs and bounded progress logs persist independently of the browser and across the application service restart.
 - Refresh a private APT index/cache under the service account, with host-configured sources and trust, authentication enforced and OS update/install hooks disabled. No new sudo permission or OS package upgrade.

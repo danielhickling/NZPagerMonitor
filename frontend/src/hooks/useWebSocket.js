@@ -215,8 +215,16 @@ export function useWebSocket(backendUrl) {
             deadAirSources: data.silentSources || [],
           }));
           if (data.state === 'alert' && window.__playAlertSound) window.__playAlertSound('urgent');
+        } else if (data.type === 'protocol_supervision') {
+          const transitions=Array.isArray(data.transitions)?data.transitions:[];
+          const restored=transitions.filter(e=>e.type==='restored').at(-1);
+          const notice=restored?{...restored,expiresAt:Date.now()+15000}:null;
+          setSdrStatus(s=>({...s,protocolAlerts:data.activeAlerts||[],...(notice?{protocolNotice:notice}:{})}));
+          if(transitions.some(e=>e.type==='overdue'))window.__playAlertSound?.('urgent');
+          else if(restored)window.__playAlertSound?.('chime');
+          if(notice)setTimeout(()=>setSdrStatus(s=>s?.protocolNotice===notice?{...s,protocolNotice:null}:s),15000);
         } else if (data.type === 'sdr_status') {
-          setSdrStatus(data.status);
+          setSdrStatus(s=>({...s,...data.status}));
         } else if (data.type === 'server_shutdown') {
           shuttingDownRef.current = true;
           attemptsRef.current = 0;

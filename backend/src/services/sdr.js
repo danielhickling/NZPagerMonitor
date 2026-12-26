@@ -15,6 +15,7 @@ const { buildDongleSourceId } = require('../utils/dongleSource');
 const { loadSdrConfigIntoEnv, getDongleConfigs, getMessageNormalizations } = require('./config');
 const { resolveDeviceIndex } = require('./rtlDevices');
 const logger = require('../utils/logger');
+const protocolSupervision = require('./protocolSupervision');
 const { recordDecoded, recordFailure } = require('./receiverDiagnostics');
 const multipart = require('./flexMultipart').createMultipart({
   allowAdjacent: process.env.NZ_FLEX_MULTIPART_INFER === 'true'
@@ -369,9 +370,12 @@ const sdrStatus = {
   freq: '', protocols: [],
 };
 
-function getStatus() { return { ...sdrStatus }; }
+function getStatus() { return { ...sdrStatus, protocolAlerts: protocolSupervision.alerts() }; }
 function getLogs()   { return [...logBuffer]; }
 
+const tuneKey = value => String(value||'').split(':').map(v=>v.trim()).join(':');
+const dongleTune = d => tuneKey(d.freq || process.env.RTL_FM_FREQ || (d.mode==='airband'?'173.250M':'152.240M'));
+const singleTune = () => tuneKey(process.env.RTL_FM_FREQ || '152.240M');
 function getReceiverHealth() {
   const flag = (args, name) => Array.isArray(args) && args.includes(name) ? args[args.indexOf(name)+1] : null;
   const configured = getDongleConfigs();
@@ -382,7 +386,11 @@ function getReceiverHealth() {
       p?.rtlProc?.exitCode == null && p?.rtlProc?.signalCode == null &&
       p?.mmonProc?.exitCode == null && p?.mmonProc?.signalCode == null;
     return {source_id:id,label:d.label || id,serial:d.serial || null,device:p?.cfg.device ?? d.device,
-      frequency:p?.cfg.freq || d.freq || null,
+      frequency:p?.tunedFrequency || dongleTune(d),
+      protocols:p ? protocolSupervision.protocolsFromArgs(p.mmonArgs) :
+        d.mode==='airband'&&d.pocsagEnabled===false ? [] :
+        protocolSupervision.normalizeProtocols(d.protocols||process.env.MULTIMON_PROTOCOLS||'POCSAG1200'),
+      restartable:(p?.cfg.mode||d.mode)!=='airband',
       gain:p?.cfg.mode === 'airband' ? null : flag(p?.rtlArgs,'-g'),
       ppm:p?.cfg.mode === 'airband' || !p ? null : flag(p.rtlArgs,'-p') || '0',
       running,active:!!p,startedAt:p?.state.startedAt || null,lastMessage:p?.state.lastMessage || null,
@@ -392,7 +400,9 @@ function getReceiverHealth() {
   const running = !!rtlProc && sdrStatus.running && !sdrStatus.error &&
     rtlProc.exitCode == null && rtlProc.signalCode == null && mmonProc?.exitCode == null && mmonProc?.signalCode == null;
   return [{source_id:'sdr',label:'Local receiver',serial:null,device:flag(sdrStatus.rtlArgs,'-d'),
-    frequency:rtlProc ? sdrStatus.freq : process.env.RTL_FM_FREQ || null,
+    frequency:rtlProc ? sdrStatus.freq : singleTune(),
+    protocols:protocolSupervision.protocolsFromArgs(rtlProc ? sdrStatus.mmonArgs : buildMmonArgs()),
+    restartable:true,
     gain:rtlProc ? flag(sdrStatus.rtlArgs,'-g') : null,
     ppm:rtlProc ? flag(sdrStatus.rtlArgs,'-p') || '0' : null,
     running,active:!!rtlProc,failed:!!sdrStatus.error && !running && !!rtlProc,
@@ -466,6 +476,7 @@ async function startSdrPipeline() {
   // ── Single dongle mode (original) ─────────────────────────────────────────
   const rtlArgs  = buildRtlFmArgs();
   const mmonArgs = buildMmonArgs();
+  const tunedFrequency = singleTune();
   logger.info(`rtl_fm ${rtlArgs.join(' ')}`);
   logger.info(`multimon-ng ${mmonArgs.join(' ')}`);
 
@@ -525,7 +536,7 @@ async function startSdrPipeline() {
       lineBuffer  = lines.pop();
       for (const line of lines) {
         const t = line.trim();
-        if (t) { addLog('decode', t); handleLine(t); }
+        if (t) { addLog('decode', t); handleLine(t, 'sdr', {freq:tunedFrequency}); }
       }
     });
 
@@ -562,7 +573,7 @@ async function startSdrPipeline() {
     sdrStatus.error     = null;
     sdrStatus.rtlArgs   = rtlArgs;
     sdrStatus.mmonArgs  = mmonArgs;
-    sdrStatus.freq      = process.env.RTL_FM_FREQ || '';
+    sdrStatus.freq      = tunedFrequency;
     sdrStatus.protocols = (process.env.MULTIMON_PROTOCOLS || '').split(/\s+/);
     consecutiveFails    = 0;
     logger.info('SDR pipeline spawned — waiting for audio data');
@@ -595,9 +606,9 @@ function stopSdrPipeline() {
 
 // ── Restart (manual, from admin panel) ───────────────────────────────────────
 async function restartSdrPipeline() {
-  logger.info('Manual restart…');
+  logger.info('Receiver restart…');
   stopping = true;
-  ++generation;
+  const restartGen = ++generation;
   multipart.clear();
   clearTimeout(restartTimer);
   restartTimer = null;
@@ -605,6 +616,7 @@ async function restartSdrPipeline() {
   stopMultiDonglePipelines();
   sdrStatus.running = false;
   await sleep(1500);
+  if (generation !== restartGen) return;
   stopping = false;
   await startSdrPipeline();
 }
@@ -634,6 +646,7 @@ function handleLine(line, sourceId = 'sdr', receiver = {}) {
   // A scanning receiver has no per-message frequency in multimon-ng output.
   const frequency = /^\d+(?:\.\d+)?[kKmMgG]?$/.test(tuned.trim()) ? tuned.trim() : null;
   const serial = receiver.serial || null;
+  protocolSupervision.record(sourceId,tuneKey(tuned),parsed.protocol);
   const stats = recordDecoded(parsed, sourceId, frequency, serial);
   if (process.env.NZ_FLEX_MULTIPART !== 'false') parsed = multipart.accept(parsed, sourceId, frequency);
   const provenance = {protocol:parsed.protocol,funcbits:parsed.funcbits,
@@ -721,6 +734,10 @@ function handleLine(line, sourceId = 'sdr', receiver = {}) {
 // ── Multi-dongle pipeline spawner ─────────────────────────────────────────────
 function spawnDonglePipeline(dongle, label, myGen) {
   const dongleSourceId = buildDongleSourceId(dongle);
+  const tunedFrequency=dongleTune(dongle);
+  const receiver={...dongle,freq:tunedFrequency};
+  let retired=false, perDongleTimer=null, retrying=false;
+  const isCurrent=()=>!retired&&myGen===generation;
   registerSource(dongleSourceId);
   const sourceName = dongle.mode === 'airband' ? 'rtl_airband' : 'rtl_fm';
   logger.info(`${label} Starting: device=${dongle.device} freq=${dongle.freq || process.env.RTL_FM_FREQ} mode=${dongle.mode || 'single'}`);
@@ -735,8 +752,9 @@ function spawnDonglePipeline(dongle, label, myGen) {
   // even for a voice-only dongle with no POCSAG leg at all).
   let lastDataMs = Date.now();
   const markAlive = () => {
+    if(!isCurrent())return;
     lastDataMs = Date.now();
-    if (!state.running && myGen === generation) {
+    if (!state.running && !state.error && isCurrent()) {
       state.running = true;
       broadcastDongleStatus();
     }
@@ -758,7 +776,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
   }
 
   const watchdog = setInterval(() => {
-    if (myGen !== generation) { clearInterval(watchdog); return; }
+    if (!isCurrent()) { clearInterval(watchdog); return; }
     if (Date.now() - lastDataMs > 20000) {
       clearInterval(watchdog);
       logger.warn(`${label} watchdog: no audio data for 20s — restarting`);
@@ -771,7 +789,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
 
   let buf = '';
   if (mmon) mmon.stdout.on('data', chunk => {
-    if (myGen !== generation) return;
+    if (!isCurrent()) return;
     let text = chunk.toString('utf8');
     if (text.includes('\uFFFD')) text = iconv.decode(chunk, 'ISO-8859-2');
     buf += text;
@@ -782,33 +800,69 @@ function spawnDonglePipeline(dongle, label, myGen) {
       const msg = parseLine(t); if (!msg) continue;
       state.lastMessage = new Date().toISOString();
       logger.info(`${label} [${msg.protocol}] ${msg.capcode}: ${msg.message}`);
-      handleDecodedMessage(msg, dongleSourceId, dongle);
+      handleDecodedMessage(msg, dongleSourceId, receiver);
     }
   });
 
   const otherPipelinesAlive = () => donglePipelines.some(p => p.state !== state && p.rtlProc && p.rtlProc.exitCode === null);
 
-  let perDongleTimer = null;
-  const schedulePerDongleRestart = () => {
-    if (perDongleTimer || stopping || myGen !== generation) return;
-    // 5s fixed retry — acts as a poll for "is the dongle now connected?"
+  // A retired pipeline must not deliver buffered pages or trigger a second
+  // recovery when either of its children exits.
+  function dispose(){
+    retired=true; clearTimeout(perDongleTimer); perDongleTimer=null;
+    clearInterval(watchdog);
+    try { dataStream?.unpipe(); dataStream?.destroy(); } catch (_) {}
+    try { mmon?.kill('SIGTERM'); } catch (_) {}
+    try { rtl?.kill('SIGTERM'); } catch (_) {}
+    try { socket?.close(); } catch (_) {}
+    for(const s of voiceSockets||[])try{s.close();}catch(_){}
+  }
+  const maintenanceBusy=()=>{try{return require('./webUpdateJob').busy();}catch(_){return true;}};
+  const schedulePerDongleRestart = (supervised=false) => {
+    if (perDongleTimer || retrying || stopping || !isCurrent()) return false;
+    if(supervised && (maintenanceBusy()||!state.running||state.error||dongle.mode==='airband'))return false;
     perDongleTimer = setTimeout(async () => {
-      perDongleTimer = null;
-      if (stopping || myGen !== generation) return;
-      const idx = donglePipelines.findIndex(p => p.state === state);
-      if (idx === -1) return;
-      logger.info(`${label} Retrying dongle…`);
-      // Re-resolve the serial before respawning — catches USB reordering across the retry.
-      const resolved = await resolveDongleDevice(dongle);
-      if (stopping || myGen !== generation) return;
-      const idx2 = donglePipelines.findIndex(p => p.state === state);
-      if (idx2 === -1) return;
-      donglePipelines[idx2] = spawnDonglePipeline(resolved, label, myGen);
-      broadcastDongleStatus();
-    }, 5000);
+      perDongleTimer = null; retrying=true;
+      try{
+        if (stopping || !isCurrent()) return;
+        if(supervised && !state.error && (maintenanceBusy()||!protocolSupervision.canRestart(dongleSourceId,tunedFrequency)))return;
+        const idx = donglePipelines.findIndex(p => p.state === state);
+        if (idx === -1) return;
+        // For optional protocol recovery, never fall back to another serial.
+        let resolved;
+        if(supervised && dongle.serial){
+          const device=await resolveDeviceIndex(dongle.serial);
+          if(device===null||String(device)!==String(dongle.device))return;
+          resolved={...dongle,device:String(device)};
+        }else resolved=await resolveDongleDevice(dongle);
+        if (stopping || !isCurrent() || (supervised&&!state.error&&(maintenanceBusy()||!protocolSupervision.canRestart(dongleSourceId,tunedFrequency)))) return;
+        if(supervised&&donglePipelines.some(p=>p.state!==state&&String(p.cfg.device)===String(resolved.device)))return;
+        logger.info(`${label} ${supervised?'Protocol supervision: restarting this receiver':'Retrying dongle'}…`);
+        dispose(); state.running=false; broadcastDongleStatus();
+        // Release USB before opening it again; a user stop or update supersedes this retry.
+        await sleep(1500);
+        if(stopping||myGen!==generation)return;
+        const idx2=donglePipelines.findIndex(p=>p.state===state);
+        if(idx2===-1)return;
+        donglePipelines[idx2]=spawnDonglePipeline(resolved,label,myGen);
+        broadcastDongleStatus();
+      }catch(e){
+        if(myGen===generation&&!stopping){
+          state.running=false;state.error='Receiver retry failed: '+e.message;
+          broadcastDongleStatus();scheduleRestart();
+        }
+      }finally{
+        retrying=false;
+        // An ordinary process failure that coincided with a cancelled optional
+        // recovery still has its existing recovery path.
+        if(isCurrent()&&state.error&&!stopping&&!perDongleTimer&&!restartTimer)schedulePerDongleRestart();
+      }
+    }, supervised?0:5000);
+    return true;
   };
 
   const onFail = (src, err) => {
+    if(!isCurrent()||stopping)return;
     state.running = false;
     state.error   = err;
     recordFailure(dongleSourceId, dongle.freq, dongle.serial, src === 'watchdog');
@@ -818,16 +872,16 @@ function spawnDonglePipeline(dongle, label, myGen) {
   };
 
   const onExit = (src) => (c, s) => {
-    if (myGen !== generation) return;
+    if (!isCurrent()) return;
     logger.info(`${label} ${src} exited (${c}/${s})`);
     if (!stopping) onFail(src, `${src} exited (${c}/${s})`);
   };
   rtl.on('exit',  onExit(sourceName));
   if (mmon) mmon.on('exit', onExit('multimon-ng'));
-  rtl.on('error',  e => { if (myGen !== generation) return; logger.error(`${label} ${sourceName}: ${e.message}`);  if (!stopping) onFail(sourceName,  e.message); });
-  if (mmon) mmon.on('error', e => { if (myGen !== generation) return; logger.error(`${label} mmon: ${e.message}`);     if (!stopping) onFail('mmon',    e.message); });
+  rtl.on('error',  e => { if (!isCurrent()) return; logger.error(`${label} ${sourceName}: ${e.message}`);  if (!stopping) onFail(sourceName,  e.message); });
+  if (mmon) mmon.on('error', e => { if (!isCurrent()) return; logger.error(`${label} mmon: ${e.message}`);     if (!stopping) onFail('mmon',    e.message); });
 
-  return { rtlProc: rtl, mmonProc: mmon, dataStream, cfg: dongle, label, state, watchdog, rtlArgs, mmonArgs, socket, voiceSockets, configPath };
+  return { rtlProc: rtl, mmonProc: mmon, dataStream, cfg: dongle, label, state, watchdog, rtlArgs, mmonArgs, socket, voiceSockets, configPath, tunedFrequency, dispose, requestRestart:()=>schedulePerDongleRestart(true) };
 }
 
 function broadcastDongleStatus() {
@@ -851,15 +905,24 @@ function broadcastDongleStatus() {
 
 function stopMultiDonglePipelines() {
   for (const p of donglePipelines) {
-    try { clearInterval(p.watchdog); } catch (_) {}
-    try { p.dataStream?.unpipe(); p.dataStream?.destroy(); } catch (_) {}
-    try { p.mmonProc?.kill('SIGTERM'); } catch (_) {}
-    try { p.rtlProc?.kill('SIGTERM'); } catch (_) {}
+    try { p.dispose(); } catch (_) {}
     try { unregisterSource(buildDongleSourceId(p.cfg)); } catch (_) {}
-    try { p.socket?.close(); } catch (_) {}
-    try { p.voiceSockets?.forEach(s => s.close()); } catch (_) {}
   }
   donglePipelines = [];
 }
 
-module.exports = { startSdrPipeline, stopSdrPipeline, restartSdrPipeline, getStatus, getLogs, getReceiverHealth };
+// Only local plain rtl_fm receivers are eligible. Never restart an unrelated
+// receiver, a voice/airband pipeline, a remote client or the operating system.
+function restartSupervisedReceiver(source,frequency){
+  if(stopping||restartTimer||process.env.DISABLE_SDR==='true')return false;
+  try{if(require('./webUpdateJob').busy())return false;}catch(_){return false;}
+  const matches=getReceiverHealth().filter(r=>r.source_id===source && r.frequency===frequency);
+  if(matches.length!==1||!matches[0].running||!matches[0].restartable)return false;
+  if(source==='sdr'&&!donglePipelines.length&&rtlProc){
+    restartSdrPipeline().catch(e=>logger.error('Protocol receiver restart failed: '+e.message));
+    return true;
+  }
+  const matchesP=donglePipelines.filter(p=>buildDongleSourceId(p.cfg)===source&&p.tunedFrequency===frequency);
+  return matchesP.length===1&&matchesP[0].requestRestart();
+}
+module.exports = { startSdrPipeline, stopSdrPipeline, restartSdrPipeline, getStatus, getLogs, getReceiverHealth, restartSupervisedReceiver };

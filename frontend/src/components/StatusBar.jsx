@@ -19,6 +19,10 @@ function computeProblem(sdrStatus, serverStatus, wsStatus, t) {
     const sources = sdrStatus.deadAirSources || [];
     return { color: 'var(--accent-red)', label: sources.length ? t('statusBar.deadAirWithSources', { sources: sources.map(s => s.id).join(', ') }) : t('statusBar.deadAir') };
   }
+  if(sdrStatus?.protocolAlerts?.length){
+    const a=sdrStatus.protocolAlerts[0];
+    return {color:'var(--accent-red)',label:`Protocol overdue: ${a.label} · ${a.protocol}${sdrStatus.protocolAlerts.length>1?' + more':''}`,tab:'protocolsupervision'};
+  }
   const sdrDisabled = serverStatus?.sdrDisabled ?? false;
   if (sdrDisabled) {
     const clients = serverStatus?.sdrClients ?? [];
@@ -41,6 +45,8 @@ function computeProblem(sdrStatus, serverStatus, wsStatus, t) {
   if (sdrStatus?.error) {
     return { color: 'var(--accent-red)', label: sdrStatus.error };
   }
+  const n=sdrStatus?.protocolNotice;
+  if(n&&n.expiresAt>Date.now())return {color:'var(--accent-green)',label:`${n.label} · ${n.protocol} restored`,tab:'protocolsupervision'};
   return null;
 }
 
@@ -49,7 +55,7 @@ function NativeProblemBar({ sdrStatus, serverStatus, wsStatus, onNavigate }) {
   const problem = computeProblem(sdrStatus, serverStatus, wsStatus, t);
   if (!problem) return null;
   return (
-    <button onClick={() => onNavigate?.('sdrclients')} style={{
+    <button onClick={() => onNavigate?.(problem.tab||'sdrclients')} style={{
       display: 'flex', alignItems: 'center', gap: '0.4rem', width: '100%', flexShrink: 0,
       padding: '0.45rem 0.75rem', border: 'none', borderBottom: '1px solid var(--border)',
       background: `color-mix(in srgb, ${problem.color} 12%, var(--bg-1))`,
@@ -257,6 +263,21 @@ function StatusItems({ sdrStatus, serverStatus, wsStatus, messageCount, latestSh
           </span>
         </>);
       })()}
+      {sdrStatus?.protocolAlerts?.length>0 && <>
+        <span style={{opacity:0.3}}>·</span>
+        <button onClick={()=>onNavigate?.('protocolsupervision')}
+          title={sdrStatus.protocolAlerts.map(a=>a.label+' · '+a.frequency+' · '+a.protocol).join('\n')}
+          style={{background:'none',border:0,padding:0,cursor:'pointer',font:'inherit',color:'var(--accent-red)',fontWeight:700}}>
+          ⚠ Protocol overdue: {sdrStatus.protocolAlerts[0].label} · {sdrStatus.protocolAlerts[0].protocol}
+          {sdrStatus.protocolAlerts.length>1?' +'+(sdrStatus.protocolAlerts.length-1):''}
+        </button>
+      </>}
+      {!sdrStatus?.protocolAlerts?.length && sdrStatus?.protocolNotice?.expiresAt>Date.now() && <>
+        <span style={{opacity:0.3}}>·</span>
+        <span style={{color:'var(--accent-green)',fontWeight:700}}>
+          {sdrStatus.protocolNotice.label} · {sdrStatus.protocolNotice.protocol} restored
+        </span>
+      </>}
       {sdrStatus?.error && <>
         <span style={{ opacity:0.3 }}>·</span>
         <span style={{ color:'var(--accent-red)' }}>{sdrStatus.error}</span>

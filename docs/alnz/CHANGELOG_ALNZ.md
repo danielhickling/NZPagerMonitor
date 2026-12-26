@@ -3,6 +3,13 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261226-017
+- Add opt-in local protocol supervision by receiver identity, tuned frequency and decoder protocol. Treat FLEX_NEXT as FLEX; record accepted decoder activity ahead of deduplication, feed filters and storage.
+- Add a platform-admin supervision page with independent timeouts, live status, last decode, durable outage/restoration history and timed maintenance pause. Automatic web maintenance suspension and fresh grace after pauses or pipeline restarts.
+- Add live browser status-bar warnings and restoration notices using existing sounds; no changes to external notification integrations or remote client dead-air supervision.
+- Optional targeted rtl_fm restart is disabled by default, limited to one request per outage, at least 30 minutes between requests and three per receiver per rolling 24 hours. Persist reservations before recovery, cancel when traffic or maintenance intervenes, retire superseded child callbacks and preserve the other receiver during normal targeted recovery.
+- Add deterministic supervision tests and a mocked dual-receiver pipeline test. No schema migration, new package dependency, frequency change or manual SSH step.
+
 ## 20261226-016
 - Recognise multimon-ng's documented-in-source informational help exit status 2 during receiver dependency preflight and candidate verification. Require a valid numeric version, demodulator list and usage banner; preserve all downgrade and activation gates.
 - Add real subprocess fixture tests for older and current help formats, exit statuses and malformed output. No receiver configuration, database or permission changes.

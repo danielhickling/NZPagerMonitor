@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--016-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--017-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261226-016** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261226-017** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,28 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 017: independent protocol supervision
+
+**Admin → SDR → Protocol Supervision** monitors accepted decoder output for
+each configured local receiver, frequency and protocol independently. FLEX_NEXT
+is counted as FLEX; a POCSAG message cannot reset a FLEX timer. Duplicate,
+filtered and accepted empty/tone pages still count as decoder activity.
+
+All rules are disabled on upgrade. Enable only the protocols expected to
+carry regular traffic on each receiver, and choose a suitable timeout (5–10,080
+minutes). The live status bar and browser sounds indicate an outage and
+restoration. Supervision history persists across service restarts, with up to
+200 recent events retained for 30 days.
+
+Optional, rate-limited restart applies only to the affected local rtl_fm
+receiver (one request per outage, at least 30 minutes apart and no more
+than three requests in 24 hours). Automatic restart is off by default. Web
+updates automatically suspend supervision; a timed maintenance pause is
+also available. No remote or voice/airband receiver is automatically restarted
+by this feature. Existing source-wide Dead Air checks remain independent.
+
+Silence is not proof of an RF fault. See the [Build 017 setup and limitations](docs/alnz/UPGRADE_017.md).
 
 ## Build 016: dependency update help-probe compatibility
 

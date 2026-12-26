@@ -9,6 +9,7 @@ const { initWebSocket, closeWebSocket } = require('./services/websocket');
 const { initAudioSourceWs } = require('./services/audioRelay');
 const discordRelay = require('./services/discordRelay');
 const { startSdrPipeline, stopSdrPipeline } = require('./services/sdr');
+const protocolSupervision = require('./services/protocolSupervision');
 const { startDeadAirCheck }     = require('./services/deadair');
 const { startArchiveScheduler } = require('./services/archive');
 const arsoWeather               = require('./services/arsoWeather');
@@ -209,6 +210,7 @@ async function main() {
     process.exit(1);
   });
 
+  if(!protocolSupervision.start())logger.warn('Protocol supervision settings unavailable; local reception continues');
   if (process.env.DISABLE_SDR !== 'true') {
     startSdrPipeline();
   } else {
@@ -227,6 +229,7 @@ async function main() {
 
   const shutdown = sig => {
     logger.info(`${sig} received`);
+    protocolSupervision.stop();
     stopSdrPipeline();
     receiverDiagnostics.stopDiagnostics();
     arsoWeather.stop();

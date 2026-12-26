@@ -88,6 +88,26 @@ router.get('/sdr/health', platformOnly, async (req,res) => {
       host:await require('../services/hostDiagnostics').getHostDiagnostics()});
   } catch (_) { res.status(500).json({error:'Receiver diagnostics unavailable'}); }
 });
+// Protocol-specific silence tracking, separate from the global source dead-air watchdog.
+const protocolSupervision=require('../services/protocolSupervision');
+router.get('/sdr/protocol-supervision', platformOnly, (_req,res)=>{
+  res.setHeader('Cache-Control','no-store');
+  res.json(protocolSupervision.snapshot());
+});
+router.put('/sdr/protocol-supervision', platformOnly, (req,res)=>{
+  try{
+    const result=protocolSupervision.setRules(req.body?.rules);
+    addAuditLog(req.session?.username||'admin','sdr.protocol-supervision',String(req.body.rules.filter(r=>r.enabled).length)+' enabled rules');
+    res.json(result);
+  }catch(e){res.status(400).json({error:e.message});}
+});
+router.post('/sdr/protocol-supervision/pause', platformOnly, (req,res)=>{
+  try{
+    const result=protocolSupervision.setPause(req.body?.minutes);
+    addAuditLog(req.session?.username||'admin','sdr.protocol-supervision.pause',String(req.body.minutes)+' minutes');
+    res.json(result);
+  }catch(e){res.status(400).json({error:e.message});}
+});
 router.get('/sdr/config',   platformOnly, (_req, res) => res.json(getSdrConfig()));
 router.post('/sdr/config',  platformOnly, (req, res)  => {
   try {

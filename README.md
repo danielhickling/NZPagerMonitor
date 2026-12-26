@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--018-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261226--019-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261226-018** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261226-019** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -26,9 +26,27 @@ to use the new display name.
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
 
+## Build 019: update changelog and service restart confirmation
+
+Open **Settings → System → Update** for a changelog preview of every newer
+numbered build since the running release, newest first, plus the installed
+release notes and a full GitHub changelog link. The preview is read from the
+exact candidate commit on the canonical public NZ repository; it is optional
+and never bypasses or blocks normal update validation.
+
+Fix the misleading restart error when systemd terminates its synchronous
+restart helper while shutting down Pager Monitor. Startup of the intended
+commit confirms the update and resumes selected receiver maintenance. Recent
+matching legacy restart errors can be reconciled automatically. A verified
+staged application that genuinely has not restarted can be retried from the
+System Update page, using the existing narrowly scoped restart permission.
+No change to receiver configuration, database, or sudoers is required.
+
+See the [Build 019 update guide](docs/alnz/UPGRADE_019.md).
+
 ## Build 018: consolidated system health and notifications
 
-Open **Admin → System → System Health** for receiver and per-protocol
+Open **Settings → System → System Health** for receiver and per-protocol
 supervision, decoder quality, restart counts, application and dependency
 versions, host temperature, CPU, memory, disk and Pi power status, aggregate
 geocoding results, and read-only SQLite quick checks. The dashboard refreshes
@@ -43,11 +61,11 @@ Outage/restoration transitions and delivery results are retained in bounded
 history; intentional stops and web maintenance do not trigger outage alerts.
 
 See the [Build 018 health setup and limitations](docs/alnz/UPGRADE_018.md).
-Install using **Admin → System → Update** on a canonical NZ installation.
+Install using **Settings → System → Update** on a canonical NZ installation.
 
 ## Build 017: independent protocol supervision
 
-**Admin → SDR → Protocol Supervision** monitors accepted decoder output for
+**Settings → SDR → Protocol Supervision** monitors accepted decoder output for
 each configured local receiver, frequency and protocol independently. FLEX_NEXT
 is counted as FLEX; a POCSAG message cannot reset a FLEX timer. Duplicate,
 filtered and accepted empty/tone pages still count as decoder activity.
@@ -80,7 +98,7 @@ System page, leaving receiver dependencies selected.
 ## Build 015: full application and receiver updates from the web interface
 
 On supported native Debian-family arm64/amd64 installations, open
-**Admin → System → Update**. **Update Now** updates the NZ application and,
+**Settings → System → Update**. **Update Now** updates the NZ application and,
 by default, its receiver dependencies. Leave **Include receiver dependency
 updates** checked. **Update dependencies** also works when the application
 is already current; **Restore previous runtime** reverses a receiver
@@ -121,14 +139,14 @@ or historical message backfill is performed. Install via the NZ System Update.
 
 ## Build 012: receiver health and dependency preflight
 
-Admin → SDR → Receiver Health displays local pipeline status, configured
+Settings → SDR → Receiver Health displays local pipeline status, configured
 receiver identity, host health and historical aggregate decoder counts, including
 empty/suspect/duplicate records and watchdog/failure events. Hourly counters
 persist across process restarts and retain up to 168 UTC-hour buckets, bounded
 to 50,000 rows. They contain no message text or CAPCODEs and are not RF BER or
 signal-strength measurements. A quiet channel is not treated as a fault.
 
-Admin → System → Update → Check dependencies shows executable paths, installed
+Settings → System → Update → Check dependencies shows executable paths, installed
 versions where reported, cached distribution package candidates and whether
 the installed multimon-ng advertises FLEX_NEXT. This preflight is read-only and
 does not refresh package lists, install packages or grant privileges. Actual
@@ -143,11 +161,11 @@ such as `SH 2A`. Either road can be a numbered highway, with the original
 reported locality retained. The existing LINZ junction geometry and
 ambiguity checks are unchanged. Ordinary numbered/unit addresses and
 FLEX/FENZ are unaffected. If already migrated to NZ Git, install through
-Admin → System → Update; otherwise follow the one-time migration guide.
+Settings → System → Update; otherwise follow the one-time migration guide.
 
 ## Build 010: NZ Git updates
 
-Admin → System → Update now checks and installs only the maintained
+Settings → System → Update now checks and installs only the maintained
 NZPagerMonitor main branch, with server-side Git access, a clean checkout
 requirement, fast-forward protection, staged builds/regression tests and
 SQLite backups. Existing manually patched installations require the
@@ -268,7 +286,7 @@ datasets and generated databases are not part of this repository.
 For Build 010, use the [NZ Git migration and update guide](docs/alnz/UPGRADE_010.md).
 The old upstream checkout and all private runtime data are backed up during
 the one-time migration. Once the canonical NZ checkout is installed, use
-Admin → System → Update (or the guarded `bash update.sh` over SSH).
+Settings → System → Update (or the guarded `bash update.sh` over SSH).
 
 **Do not change an old upstream checkout's origin and pull/reset, overwrite
 a running receiver, or use an upstream update script.** GitHub is the source

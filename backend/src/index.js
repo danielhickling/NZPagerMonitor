@@ -230,6 +230,7 @@ async function main() {
   vecjiObseg.start();
 
   const shutdown = sig => {
+    require('./services/webUpdateJob').noteShutdown();
     logger.info(`${sig} received`);
     systemHealth.stop();
     protocolSupervision.stop();

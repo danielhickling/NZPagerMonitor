@@ -3,6 +3,12 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261226-019
+- Display NZ release changes in Settings → System → Update: candidate build, all newer numbered releases since the running build (bounded preview), installed notes and a link to the full commit-pinned changelog. Missing or unverified notes never block update checks.
+- Correct false restart failure reporting when systemd stops its own synchronous restart helper. Preserve the durable restart marker during shutdown; confirm the exact staged commit on startup before optional dependency maintenance. Reconcile recent matching legacy restart errors only after checkout verification.
+- Add a guarded web retry for a genuinely failed restart of the exact clean staged checkout, without repeating the build or backup. Keep existing scoped sudo permission and maintenance safety checks. Show safe diagnostic reasons without exposing raw sudo output.
+- Correct setup navigation wording to Settings and extend deterministic updater/changelog regression tests. No RF, geocoding, message storage or receiver-dependency changes.
+
 ## 20261226-018
 - Add platform-admin System Health dashboard combining existing receiver/protocol diagnostics, decoder quality, actual automatic receiver respawns, uptime, host CPU/memory/temperature/power, live/database filesystem capacity, installed dependency inventory, web update result and aggregate geocoding outcomes.
 - Add transition-based configurable health alerts and restoration notices through existing SMTP, Web Push/FCM, Discord and explicitly selected webhook integrations. External alerts off by default; authenticated account/organisation scope, destination reapproval, durable deduplication and rate limits. No paging content or address data in health notifications.

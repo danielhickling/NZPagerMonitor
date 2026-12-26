@@ -156,3 +156,63 @@ test('maintenance shell lock refuses another CLI session while web job is reserv
   store.change(job.id,{phase:'done'});
   assert.equal(shell({}).status,0);
 });
+
+test('systemd shutdown racing the restart helper leaves the journal pending; new process confirms',async t=>{
+  const f=fixture(t);
+  let reject;
+  f.config.appRestart=()=>new Promise((_,r)=>{reject=r;});
+  const c=createCoordinator(f.config);
+  c.start('application',sha,true);
+  await f.wait('app-restart');
+  c.noteShutdown();
+  reject(Error('Scoped service restart failed (helper terminated).'));
+  await later();await later();
+  assert.equal(f.store.read().phase,'app-restart');
+  assert.equal(f.store.read().restartPending,true);
+  await createCoordinator(f.config).resume();
+  const j=await f.wait('done');
+  assert.equal(j.restartPending,false);
+  assert.ok(j.logs.includes('New application commit confirmed.'));
+});
+test('recent Build 018 false restart failure recovers only if target is running',async t=>{
+  const f=fixture(t);
+  const j=f.store.create('application',sha,true);
+  f.store.change(j.id,{phase:'app-restart'},['Application staged and backed up. Restarting service; dependency work will resume automatically.']);
+  f.store.change(j.id,{phase:'failed'},['Update failed: Scoped service restart failed.']);
+  f.setApp('d'.repeat(40));
+  await f.coordinator.resume();
+  assert.equal(f.store.read().phase,'failed');
+  f.setApp(sha);
+  await f.coordinator.resume();
+  const done=await f.wait('done');
+  assert.ok(done.logs.some(l=>l.includes('Staged commit confirmed after earlier restart error')));
+  assert.equal(done.restartPending,false);
+  assert.equal(f.checks(),1);
+});
+test('real restart failure can retry only the staged target without rebuilding',async t=>{
+  const f=fixture(t,{appRestart:async()=>{throw Error('Scoped service restart failed (exit 1).');}});
+  f.coordinator.start('application',sha,true);
+  const failed=await f.wait('failed');
+  assert.equal(failed.restartPending,true);
+  assert.throws(()=>f.coordinator.retryRestart('d'.repeat(40)),/No matching/);
+  const retry=createCoordinator({...f.config,appRestart:async()=>{f.order.push('retry');}});
+  assert.equal(retry.retryRestart(sha).id,failed.id);
+  await f.wait('app-restart');
+  await later();
+  assert.deepEqual(f.order,['application-stage','retry']);
+  await createCoordinator(f.config).resume();
+  await f.wait('done');
+  assert.equal(f.order.filter(x=>x==='application-stage').length,1);
+  assert.throws(()=>retry.retryRestart(sha),/No matching/);
+});
+test('unrelated staging failure never reopens as a restart or leaks stderr',async t=>{
+  const f=fixture(t,{appStage:async()=>{throw Error('compiler failure');}});
+  f.coordinator.start('application',sha,true);
+  const j=await f.wait('failed');
+  assert.equal(S.restartFailed(j),false);
+  await f.coordinator.resume();
+  assert.throws(()=>f.coordinator.retryRestart(sha),/No matching/);
+  const {restartFailure}=require('../../backend/src/services/webUpdateJob');
+  assert.match(restartFailure('sudo: a password is required',1),/sudo denied/);
+  assert.doesNotMatch(restartFailure('PRIVATE_TOKEN secret',1),/PRIVATE_TOKEN/);
+});

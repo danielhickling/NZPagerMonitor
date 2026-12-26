@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { RefreshCw, CheckCircle, AlertCircle, GitCommit, Loader } from 'lucide-react';
-import { adminFetchUpdateStatus, adminFetchUpdateJob, adminStartUpdateJob } from '../../utils/api.js';
+import { RefreshCw, CheckCircle, AlertCircle, GitCommit, Loader, List } from 'lucide-react';
+import { adminFetchUpdateStatus, adminFetchUpdateJob, adminStartUpdateJob, adminRetryUpdateRestart } from '../../utils/api.js';
 import DependencyInventory from './DependencyInventory.jsx';
 
 const TERMINAL = ['done','failed','rolled-back'];
@@ -18,6 +18,35 @@ const labels = {
 };
 const col = v => `var(--accent-${v})`;
 
+// Render committed notes as plain text, never as remote HTML or executable Markdown.
+function ReleaseChanges({release}){
+  if(!release)return null;
+  return <div style={{padding:'0.65rem 0',borderBottom:'1px solid var(--border-soft)'}}>
+    <div style={{fontWeight:700,fontSize:'0.82rem'}}>NZ Build {release.build}</div>
+    <ul style={{fontSize:'0.8rem',lineHeight:1.55,paddingLeft:'1.15rem',margin:'0.35rem 0 0'}}>
+      {release.changes.map((line,i)=><li key={i} style={{marginBottom:'0.3rem',overflowWrap:'anywhere'}}>{line}</li>)}
+    </ul>
+    {release.truncated&&<div style={{fontSize:'0.75rem',color:'var(--text-3)'}}>Additional details in the full changelog.</div>}
+  </div>;
+}
+function Changelog({info}){
+  const log=info?.changelog;
+  if(!log)return null;
+  const sha=info.remoteInfo?.sha||info.localCommits;
+  const link=/^[a-f0-9]{40}$/.test(sha||'')?'https://github.com/danielhickling/NZPagerMonitor/blob/'+sha+'/docs/alnz/CHANGELOG_ALNZ.md':null;
+  return <div className="pm-card" style={{padding:'1rem',marginBottom:'1rem'}}>
+    <h3 style={{fontSize:'0.92rem',display:'flex',alignItems:'center',gap:'0.45rem',margin:'0 0 0.45rem'}}><List size={16}/> Changelog</h3>
+    {log.status==='available'&&<div style={{fontSize:'0.8rem',color:'var(--text-2)'}}>Changes since NZ Build {info.nzBuild} · newest release first</div>}
+    {log.status==='baseline_unknown'&&<p style={{fontSize:'0.8rem',color:col('amber')}}>Installed build is not listed in the candidate's changelog. Showing the latest release only; intervening changes may be missing.</p>}
+    {log.status==='same_build'&&<p style={{fontSize:'0.8rem',color:'var(--text-2)'}}>The commit differs, but there are no newer numbered release notes.</p>}
+    {log.status==='current'&&<p style={{fontSize:'0.8rem',color:col('green')}}>You have the latest numbered build.</p>}
+    {log.status==='unavailable'&&<p style={{fontSize:'0.8rem',color:col('amber')}}>Candidate changelog unavailable. This does not prevent the normal update checks.</p>}
+    {log.releases?.length>0&&<div style={{maxHeight:'340px',overflowY:'auto'}}>{log.releases.map(r=><ReleaseChanges key={r.build} release={r}/>)}</div>}
+    {log.truncated&&<p style={{fontSize:'0.75rem',color:col('amber')}}>Preview limited; see the full changelog below.</p>}
+    {log.installed&&<details open={log.status==='current'} style={{marginTop:'0.65rem',fontSize:'0.8rem'}}><summary style={{cursor:'pointer',fontWeight:600}}>Installed release notes · {log.installed.build}</summary><ReleaseChanges release={log.installed}/></details>}
+    {link&&<p style={{fontSize:'0.76rem',marginBottom:0}}><a href={link} target="_blank" rel="noopener noreferrer">View full changelog on GitHub</a></p>}
+  </div>;
+}
 export default function UpdatePanel() {
   const [info,setInfo]=useState(null), [loading,setLoading]=useState(true);
   const [state,setState]=useState(null), [connected,setConnected]=useState(false);
@@ -28,7 +57,7 @@ export default function UpdatePanel() {
   const job=state?.job, busy=isActive(job), runtime=state?.runtime;
   const fetchInfo=async()=>{
     setLoading(true);
-    try{setInfo(await adminFetchUpdateStatus());}
+    try{setInfo(await adminFetchUpdateStatus(true));}
     catch(e){setError(e.message);}
     finally{setLoading(false);}
   };
@@ -70,6 +99,13 @@ export default function UpdatePanel() {
     }catch(e){setError(e.message);}
     finally{setSubmitting(false);}
   }
+  async function retryRestart(){
+    if(!connected||busy||submitting||!info?.restartRetryAvailable)return;
+    if(!confirm('Restart the staged NZ Pager Monitor application? Reception may briefly pause.'))return;
+    setSubmitting(true);setError(null);
+    try{const r=await adminRetryUpdateRestart();setState(s=>({...s,job:r.job}));}
+    catch(e){setError(e.message);}finally{setSubmitting(false);}
+  }
   const remote=info?.remoteInfo, env=info?.updateEnv;
   const appUpdate=!!(env?.supported&&info?.updateAvailable&&remote?.sha);
   const disabled=busy||submitting||!connected;
@@ -84,10 +120,10 @@ export default function UpdatePanel() {
             <div><GitCommit size={13}/> <code>{info.localHash||'—'}</code></div>
             <div style={{fontSize:'0.78rem'}}>{info.nzBuild?`NZ Build ${info.nzBuild}`:`v${info.version}`}</div>
           </div>
-          <div><div style={{fontSize:'0.75rem',color:'var(--text-3)'}}>Latest NZ commit</div><GitCommit size={13}/> <code>{remote?.sha?.slice(0,7)||'Unavailable'}</code></div>
+          <div><div style={{fontSize:'0.75rem',color:'var(--text-3)'}}>Latest NZ commit</div><GitCommit size={13}/> <code>{remote?.sha?.slice(0,7)||'Unavailable'}</code>{info.changelog?.latestBuild&&<div style={{fontSize:'0.78rem'}}>NZ Build {info.changelog.latestBuild}</div>}</div>
         </div>
         <p style={{fontSize:'0.8rem',color:col(appUpdate?'amber':'green')}}>
-          {appUpdate?<><RefreshCw size={13}/> Application update available</>:remote&&info.localCommits===remote.sha?<><CheckCircle size={13}/> Application up to date</>:null}
+          {appUpdate?<><RefreshCw size={13}/> Application update available</>:remote&&!info.pendingRestart&&info.localCommits===remote.sha?<><CheckCircle size={13}/> Application up to date</>:null}
         </p>
         {info.remoteError&&<p style={{fontSize:'0.78rem'}}>{info.remoteError}</p>}
         {!env?.supported&&<p style={{fontSize:'0.78rem',color:col('amber')}}>{env?.reason}</p>}
@@ -98,6 +134,7 @@ export default function UpdatePanel() {
       </label>
       {!state?.dependencySupported&&connected&&<p style={{fontSize:'0.75rem',color:'var(--text-3)'}}>Receiver dependency updates are available for enabled local SDR on native Debian-family arm64/amd64 installations.</p>}
       <div style={{display:'flex',flexWrap:'wrap',gap:'0.6rem',marginTop:'0.7rem'}}>
+        {info?.restartRetryAvailable&&<button className="pm-btn pm-btn-primary" disabled={disabled||loading} onClick={retryRestart}><RefreshCw size={14}/> Retry staged restart</button>}
         <button className="pm-btn pm-btn-primary" disabled={disabled||loading||!appUpdate} onClick={()=>start('application')}><RefreshCw size={14}/> Update Now</button>
         <button className="pm-btn" disabled={disabled||loading||!deps||runtime?.pending} onClick={()=>start('dependencies')}>Update dependencies</button>
         <button className="pm-btn" disabled={disabled||loading||!deps||!runtime?.previous} onClick={()=>start('rollback')}>Restore previous runtime</button>
@@ -105,6 +142,7 @@ export default function UpdatePanel() {
       </div>
       <p style={{fontSize:'0.75rem',color:'var(--text-3)',marginBottom:0}}>Receiver updates use a private runtime; no operating system packages are installed. You may close this page during maintenance.</p>
     </div>
+    <Changelog info={info}/>
     {error&&<p role="alert" style={{color:col('red')}}>{error}</p>}
     {!connected&&<p role="status" style={{fontSize:'0.8rem',color:col('amber')}}>Reconnecting to update service…</p>}
     {job&&<div className="pm-card" style={{marginBottom:'1rem',padding:'1rem'}}>

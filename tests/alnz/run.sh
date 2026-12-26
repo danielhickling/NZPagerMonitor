@@ -44,6 +44,7 @@ node tests/alnz/test_ui_logic.mjs "$root/frontend"
 echo '=== NZ Git updater and migration guards ==='
 for file in update.sh update-web.sh client/update.sh tools/nz/update-common.sh tools/nz/migrate-host.sh tools/nz/update-dependencies.sh; do bash -n "$file"; done
 node --test tests/alnz/test_nz_update.js
+node --test tests/alnz/test_update_changelog.js
 echo '=== Managed dependency maintenance ==='
 node --test tests/alnz/test_dependency_maintenance.js
 node --test tests/alnz/test_web_updates.js

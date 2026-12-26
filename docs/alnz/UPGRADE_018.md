@@ -3,7 +3,7 @@
 ## Upgrade
 
 From an installation already following `danielhickling/NZPagerMonitor/main`,
-open **Admin → System → Update** and install the new application release.
+open **Settings → System → Update** and install the new application release.
 The existing receiver dependency option remains available; there is no new
 SSH command, sudo permission, package dependency or database schema migration.
 Existing receiver configurations, aliases, messages and location rules are
@@ -11,14 +11,14 @@ unchanged. External health notifications begin disabled.
 
 ## Dashboard
 
-Open **Admin → System → System Health** as a platform administrator.
+Open **Settings → System → System Health** as a platform administrator.
 The service samples health every minute and the page polls every ten seconds.
 The first sample may be unavailable briefly after service startup.
 
 - Local receiver pipeline status, configured tuning and gain, actual automatic
   respawns in the last 15 minutes and since startup.
 - Independent per-protocol supervision from Build 017. Configure which
-  protocols are normally active under **Admin → SDR → Protocol Supervision**.
+  protocols are normally active under **Settings → SDR → Protocol Supervision**.
   Quiet traffic alone is not evidence of interference.
 - Recent decoder counts and suspected corruption by source/protocol, and
   existing diagnostics in 24-hour hourly buckets. Corruption is a heuristic,

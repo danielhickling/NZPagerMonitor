@@ -1278,8 +1278,13 @@ async function nzHostUpdateStatus() {
   const info = await nzUpdate.getUpdateStatus(ROOT_DIR, detectUpdateEnvironment());
   const running = nzUpdate.installed.gitHash;
   if (running && info.localCommits && running !== info.localCommits) {
+    const staged=info.localCommits, job=webUpdate.status();
+    info.restartRetryAvailable=!!(info.updateEnv.supported&&info.ready&&
+      require('../services/updateJobState').restartFailed(job)&&job.sha===staged);
+    info.stagedSha=staged;
     info.updateEnv = { ...info.updateEnv, supported: false,
-      reason: 'Source on disk differs from the running service. Check service status and restart over SSH before updating again.' };
+      reason: info.restartRetryAvailable?'Staged application is not yet running. Retry its service restart below.':
+        'Source on disk differs from the running service. Check service status before updating again.' };
     info.updateAvailable = false;
     info.pendingRestart = true;
     info.localCommits = running;
@@ -1301,7 +1306,11 @@ router.get('/update/dependencies', platformOnly, async (_req,res) => {
 router.get('/update/status', platformOnly, async (_req, res) => {
   try {
     const info = await nzHostUpdateStatus();
-    res.json({ version, ...info, updating: webUpdate.busy() });
+    // Only the System Update page requests notes. The ordinary status-bar
+    // version check and the update preflight do not contact the raw host.
+    const changelog=_req.query?.changelog==='1'?await require('../services/updateChangelog').getChangelog(ROOT_DIR,info):undefined;
+    res.setHeader('Cache-Control','no-store');
+    res.json({ version, ...info, changelog, updating: webUpdate.busy() });
   } catch (_) { res.status(500).json({error:'Update status unavailable; review maintenance journal.'}); }
 });
 
@@ -1340,6 +1349,21 @@ router.post('/update/job', platformOnly, async (req,res)=>{
     // Store creation repeats the busy check synchronously after async preflight.
     const job=webUpdate.start(action,expected,action==='application'&&withDependencies);
     try{addAuditLog(req.session?.username||'admin','system.update',action+' queued: '+job.id);}catch(_){}
+    res.status(202).json({job});
+  }catch(e){res.status(409).json({error:e.message});}
+});
+// Only retry the exact previously staged application commit and existing
+// scoped service restart. Never accept a user-supplied command or target SHA.
+router.post('/update/restart',platformOnly,async(req,res)=>{
+  try{
+    if(webUpdate.busy())return res.status(409).json({error:'An update is already running.'});
+    if(detectUpdateEnvironment().mode!=='host'||process.platform!=='linux'||process.getuid?.()===0)
+      return res.status(409).json({error:'Native non-root systemd installation required.'});
+    const info=await nzHostUpdateStatus();
+    if(!info.restartRetryAvailable||!nzUpdate.SHA.test(info.stagedSha||''))
+      return res.status(409).json({error:'No verified staged application restart is available.'});
+    const job=webUpdate.retryRestart(info.stagedSha);
+    try{addAuditLog(req.session?.username||'admin','system.update','Staged restart retried: '+job.id);}catch(_){}
     res.status(202).json({job});
   }catch(e){res.status(409).json({error:e.message});}
 });

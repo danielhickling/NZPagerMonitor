@@ -109,7 +109,8 @@ export const adminExportGroupsCsv   = () => authDownload('/admin/groups/export',
 export const adminExportMessagesCsv = () => authDownload('/admin/db/export', `pagermonitor-${Date.now()}.csv`);
 
 export const adminSetUserEmail       = (id, email) => A('PUT', `/admin/users/${id}/email`, { email });
-export const adminFetchUpdateStatus  = () => A('GET', '/admin/update/status');
+export const adminRetryUpdateRestart = () => A('POST', '/admin/update/restart', {});
+export const adminFetchUpdateStatus  = (changelog=false) => A('GET', '/admin/update/status'+(changelog?'?changelog=1':''));
 export const adminFetchUpdateJob = () => A('GET', '/admin/update/job');
 export const adminStartUpdateJob = body => A('POST', '/admin/update/job', body);
 export const adminFetchMsgNorm       = () => A('GET', '/admin/message-normalizations');

@@ -9,6 +9,8 @@ const PROJECT=path.resolve(__dirname,'../../..');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
 function createCoordinator({store,readSelection,writeSelection,load,select,restart,health,verify,stage,appStage,appRestart,identity,checkout,lock,localEnabled,onError=()=>{}}){
+  let shuttingDown=false;
+  const noteShutdown=()=>{shuttingDown=true;};
   const busy=()=>S.active(store.read());
   const status=()=>store.read();
   const change=(j,patch,...lines)=>store.change(j.id,patch,lines);
@@ -74,15 +76,29 @@ function createCoordinator({store,readSelection,writeSelection,load,select,resta
     try{
       if(j.phase==='app-staging'){
         await appStage(j,line=>change(j,{},line));
-        change(j,{phase:'app-restart'},'Application staged and backed up. Restarting service; dependency work will resume automatically.');
+        j=change(j,{phase:'app-restart',restartPending:true},'Application staged and backed up. Restarting service; dependency work will resume automatically.');
+      }
+      if(j.phase==='app-restart'){
         await appRestart();
-        // Process should exit. If restart returns while old process is still
-        // alive, only startup of the target commit can complete the job.
+        // Only startup of the target commit can complete the job.
       }else await dependencies(j);
-    }catch(e){try{failed(j,e);}catch(err){onError(err);}}
+    }catch(e){
+      // systemd stops all children in the service cgroup, including the
+      // synchronous systemctl helper. A dying service must not overwrite the
+      // durable restart marker. The new service verifies its own identity.
+      if(j.phase==='app-restart'&&shuttingDown)return;
+      try{failed(j,e);}catch(err){onError(err);}
+    }
   }
   function start(action,sha,include){
     const j=store.create(action,sha,include);
+    setImmediate(()=>execute(j));
+    return j;
+  }
+  function retryRestart(sha){
+    const previous=store.read();
+    if(!S.restartFailed(previous)||previous.sha!==sha)throw Error('No matching staged application restart');
+    const j=store.reopenRestart(previous.id,sha,'Retrying the staged application service restart. No application rebuild needed.');
     setImmediate(()=>execute(j));
     return j;
   }
@@ -90,10 +106,16 @@ function createCoordinator({store,readSelection,writeSelection,load,select,resta
     let j;
     try{
       j=store.read();
+      // A real startup with the exact staged commit proves a recent legacy
+      // failure was only a restart-reporting issue (or was manually resolved).
+      // Never retry a stale failed job or a different target automatically.
+      if(S.restartFailed(j)&&identity()===j.sha&&Date.now()-j.updatedAt<=24*60*60*1000&&await checkout(j.sha)){
+        j=store.reopenRestart(j.id,j.sha,'Staged commit confirmed after earlier restart error; resuming the update.');
+      }
       if(!S.active(j))return;
       if(j.phase==='app-restart'){
         if(identity()!==j.sha)return failed(j,new Error('Restarted service did not confirm the staged application commit.'));
-        j=change(j,{phase:'queued'},'New application commit confirmed.');
+        j=change(j,{phase:'queued',restartPending:false},'New application commit confirmed.');
         if(!j.withDependencies)return finish(j,'done','Application update complete.');
         await execute(j);
       }else if(j.phase==='queued'){
@@ -108,7 +130,7 @@ function createCoordinator({store,readSelection,writeSelection,load,select,resta
       else onError(e);
     }
   }
-  return {busy,status,start,resume};
+  return {busy,status,start,resume,noteShutdown,retryRestart};
 }
 
 function runWorker(script,args,j,log,parseResult=false){
@@ -168,11 +190,32 @@ function health(){
       sdr:{configured:receivers.length,ready:receivers.filter(d=>d.running).length}};
   }catch(_){return null;}
 }
+function restartFailure(stderr,code,signal){
+  // Do not expose sudo/systemctl command output or arbitrary environment data.
+  if(/no new privileges|no_new_privs/i.test(stderr))return 'Scoped service restart failed: sudo is blocked by service privilege restrictions.';
+  if(/password is required|a terminal is required|not allowed to execute|not in the sudoers/i.test(stderr))return 'Scoped service restart failed: sudo denied passwordless service restart.';
+  if(/unit .*not found|unit .*not loaded/i.test(stderr))return 'Scoped service restart failed: pagermonitor service unit unavailable.';
+  if(/access denied|authentication is required/i.test(stderr))return 'Scoped service restart failed: systemd denied service restart.';
+  return 'Scoped service restart failed'+(signal?' (helper terminated)':Number.isInteger(code)?' (exit '+code+')':'')+'.';
+}
 function restartService(){
   return new Promise((resolve,reject)=>{
-    const p=spawn('sudo',['-n','/usr/bin/systemctl','restart','pagermonitor'],{detached:true,stdio:'ignore'});
-    p.on('error',()=>reject(new Error('Scoped service restart failed.')));
-    p.on('close',code=>{if(code!==0)reject(new Error('Scoped service restart failed.'));else resolve();});
+    const p=spawn('sudo',['-n','/usr/bin/systemctl','restart','pagermonitor'],{detached:true,stdio:['ignore','ignore','pipe'],
+      env:{...process.env,LC_ALL:'C'}});
+    let detail='',settled=false;
+    // If the service is still alive after a successful systemctl invocation,
+    // it did not complete the requested shutdown; don't leave an endless job.
+    const deadline=setTimeout(()=>{p.kill('SIGTERM');finish('Service restart was not confirmed; retry the staged restart.');},45000);
+    deadline.unref?.();
+    function finish(message,delay=1800){
+      if(settled)return;settled=true;clearTimeout(deadline);
+      // Give a just-delivered shutdown signal time to reach the coordinator.
+      // Normal systemd shutdown exits before this error can be recorded.
+      setTimeout(()=>reject(new Error(message)),delay).unref?.();
+    }
+    p.stderr.on('data',chunk=>{if(detail.length<4096)detail+=(chunk.toString()).slice(0,4096-detail.length);});
+    p.on('error',()=>finish('Scoped service restart failed: helper could not start.'));
+    p.on('close',(code,signal)=>finish(code===0?'Service restart command returned but the running service did not exit.':restartFailure(detail,code,signal),code===0?10000:1800));
     p.unref();
   });
 }
@@ -188,4 +231,4 @@ const coordinator=createCoordinator({
   lock:acquireLock,localEnabled:()=>process.env.DISABLE_SDR!=='true',
   onError:e=>require('../utils/logger').error('Web update recovery: '+e.message),
 });
-module.exports={...coordinator,createCoordinator,health};
+module.exports={...coordinator,createCoordinator,health,restartFailure};

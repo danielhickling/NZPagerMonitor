@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--028-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--029-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261227-028** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261227-029** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,14 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 029: local AI rejection diagnostics
+
+Separate real-address fallback attempts from synthetic model tests. Show
+actual model requests, accepted formatting repairs, original lookup blocks,
+unchanged or invalid proposals and LINZ outcomes. Refresh aggregate activity
+without calling the model or changing saved settings. No change to the
+address acceptance policy. See [Build 029](docs/alnz/UPGRADE_029.md).
 
 ## Build 028: additional FENZ dispatch and ambulance status formats
 

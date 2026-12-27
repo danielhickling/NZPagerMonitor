@@ -48,18 +48,26 @@ function signature(s,canonical=false){
   if(canonical)value=value.replace(/\b[A-Z]+\b/g,w=>TYPES[w]||w);
   return value.replace(/[\s.'’]/g,'');
 }
-function validateCandidate(source,candidate){
-  if(typeof candidate!=='string'||candidate.length>MAX_INPUT||CTRL.test(candidate))return null;
+// Fixed outcome labels only: do not retain address text or model responses
+// in diagnostics. Keep validateCandidate's existing acceptance policy.
+function assessCandidate(source,candidate){
+  if(candidate==null||candidate==='')return {reason:'noProposal'};
+  if(typeof candidate!=='string'||candidate.length>MAX_INPUT||CTRL.test(candidate))return {reason:'invalidProposal'};
   const original=tidy(source),next=tidy(candidate);
-  if(!allowed(original)||!allowed(next)||!ROAD.test(next))return null;
-  if(NUMBER.exec(original)[0].toUpperCase()!==NUMBER.exec(next)[0].toUpperCase())return null;
+  if(!allowed(original)||!allowed(next))return {reason:'invalidProposal'};
+  if(NUMBER.exec(original)[0].toUpperCase()!==NUMBER.exec(next)[0].toUpperCase())return {reason:'changedEvidence'};
   // Enforce complete evidence equivalence (including unit, number and locality).
   // Insertion/removal of whitespace, ordinary alphabetic comma separators,
   // or expansion of listed suffixes only.
-  if(signature(original)!==signature(next)&&signature(original,true)!==signature(next,true))return null;
-  if(original.toUpperCase()===next.toUpperCase())return null; // no pointless requery
-  return next;
+  if(signature(original)!==signature(next)&&signature(original,true)!==signature(next,true))return {reason:'changedEvidence'};
+  if(original.toUpperCase()===next.toUpperCase())return {reason:'unchanged'};
+  if(!ROAD.test(next))return {reason:'invalidProposal'};
+  return {candidate:next};
 }
+function validateCandidate(source,candidate){
+  return assessCandidate(source,candidate).candidate||null;
+}
+
 async function requestJson(route,{method='GET',body,timeout=3000,fetcher=fetch}={}){
   if(!['/api/tags','/api/chat'].includes(route))throw Error('Unsupported local AI route');
   const res=await fetcher(BASE+route,{method,redirect:'error',signal:AbortSignal.timeout(timeout),
@@ -106,7 +114,15 @@ function createEngine({getConfig=config,models=installedModels,complete=infer,lo
   resources=resourceOK,maintenance=()=>{try{return require('./webUpdateJob').busy();}catch(_){return true;}},now=Date.now,eligibleCountry=()=>String(db().getSetting('site_settings',{}).geocodeCountry).toLowerCase()==='nz'}={}){
   let running=false,blockedUntil=0,attempts=[],since=new Date(now()).toISOString();
   const counts={attempted:0,matched:0,rejected:0,unavailable:0,skippedBusy:0,skippedResource:0,skippedRate:0};
-  const snapshot=()=>({since,running,counts:{...counts},cooldownUntil:blockedUntil>now()?new Date(blockedUntil).toISOString():null});
+  const newDiagnostic=()=>({attempted:0,modelRequests:0,validRepairs:0,originalMatched:0,
+    matched:0,testPassed:0,discarded:0,runtimeErrors:0,rejected:0,
+    reasons:{originalAmbiguous:0,originalUnavailable:0,noProposal:0,invalidProposal:0,
+      changedEvidence:0,unchanged:0,repairNotFound:0,repairAmbiguous:0,repairUnavailable:0,repairNotExact:0}});
+  const diagnostics={live:newDiagnostic(),test:newDiagnostic()};
+  const copy=d=>({...d,reasons:{...d.reasons}});
+  const snapshot=()=>({since,running,counts:{...counts},
+    diagnostics:{live:copy(diagnostics.live),test:copy(diagnostics.test)},
+    cooldownUntil:blockedUntil>now()?new Date(blockedUntil).toISOString():null});
   async function check(){try{return {connected:true,installed:await models()};}catch(_){return {connected:false,installed:[]};}}
   async function perform(field,{test=false}={}){
     const cfg=getConfig();
@@ -115,27 +131,42 @@ function createEngine({getConfig=config,models=installedModels,complete=infer,lo
     if(maintenance()||!resources()){counts.skippedResource++;return {status:'resource_limit'};}
     attempts=attempts.filter(t=>now()-t<60000);
     if(now()<blockedUntil||attempts.length>=6){counts.skippedRate++;return {status:'rate_limit'};}
-    running=true;attempts.push(now());counts.attempted++;
+    const d=test?diagnostics.test:diagnostics.live;
+    const reject=(reason,status)=>{
+      counts.rejected++;d.rejected++;d.reasons[reason]++;
+      return {status,reason};
+    };
+    running=true;attempts.push(now());counts.attempted++;d.attempted++;
     try{
       // Never try to resolve an already ambiguous or unavailable LINZ query
       // by asking AI to pick some different address. Test uses synthetic data.
       if(!test){
         const before=await lookup(field);
-        if(before.status==='matched')return {status:'already_matched'};
-        if(!['not_found','unsupported_format'].includes(before.status)){counts.rejected++;return {status:'linz_unavailable_or_ambiguous'};}
+        if(before.status==='matched'){d.originalMatched++;return {status:'already_matched'};}
+        if(!['not_found','unsupported_format'].includes(before.status))
+          return reject(before.status==='ambiguous'?'originalAmbiguous':'originalUnavailable','linz_unavailable_or_ambiguous');
       }
       if(!(await models()).includes(cfg.model))throw Error('Local model unavailable');
-      const proposal=validateCandidate(field,await complete(field,cfg.model));
-      if(!proposal){counts.rejected++;return {status:'rejected'};}
-      if(test)return {status:'test_passed',candidate:proposal};
+      d.modelRequests++;
+      const {candidate:proposal,reason}=assessCandidate(field,await complete(field,cfg.model));
+      if(!proposal)return reject(reason,'rejected');
+      d.validRepairs++;
+      if(test){d.testPassed++;return {status:'test_passed',candidate:proposal};}
       const result=await lookup(proposal);
-      if(result.status!=='matched'||result.result?.provider!=='linz'){counts.rejected++;return {status:'not_matched'};}
+      if(result.status!=='matched'||result.result?.provider!=='linz'){
+        const reason=result.status==='ambiguous'?'repairAmbiguous':
+          ['not_found','unsupported_format'].includes(result.status)?'repairNotFound':
+          result.status==='matched'?'repairNotExact':'repairUnavailable';
+        return reject(reason,'not_matched');
+      }
       // In-flight disable or configuration change must not produce a new pin.
       const current=getConfig();
-      if(!current.enabled||current.model!==cfg.model||!eligibleCountry()||maintenance())return {status:'disabled_or_ineligible'};
-      counts.matched++;
+      if(!current.enabled||current.model!==cfg.model||!eligibleCountry()||maintenance()){
+        d.discarded++;return {status:'disabled_or_ineligible'};
+      }
+      counts.matched++;d.matched++;
       return {status:'matched',result:{...result.result,provider:'linz_local_ai',approximate:true}};
-    }catch(_){counts.unavailable++;blockedUntil=now()+60000;return {status:'unavailable'};}
+    }catch(_){counts.unavailable++;d.runtimeErrors++;blockedUntil=now()+60000;return {status:'unavailable'};}
     finally{running=false;}
   }
   async function resolve(input){
@@ -156,5 +187,5 @@ async function enrichMessage(id,input){
     if(patch)require('./websocket').broadcast({type:'message_location',id,...patch});
   }catch(_){/* A local AI failure must not interrupt reception or alerts. */}
 }
-module.exports={MODELS,DEFAULT,BASE,MIN_MEMORY,addressField,validateCandidate,availableModels,requestJson,infer,createEngine,
+module.exports={MODELS,DEFAULT,BASE,MIN_MEMORY,addressField,validateCandidate,assessCandidate,availableModels,requestJson,infer,createEngine,
   config,configure,resolve:engine.resolve,check:engine.check,test:engine.test,snapshot:engine.snapshot,enrichMessage};

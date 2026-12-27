@@ -1199,6 +1199,12 @@ router.get('/ai-geocode/nz-local', platformOnly, async (_req,res)=>{
     res.json({config:nzLocalAI.config(),models:nzLocalAI.MODELS,status:await nzLocalAI.check(),metrics:nzLocalAI.snapshot()});
   } catch (_) { res.status(500).json({error:'Could not load local AI settings'}); }
 });
+// Aggregate in-memory diagnostics only; no model request, address or prompt.
+router.get('/ai-geocode/nz-local/metrics', platformOnly, (_req,res)=>{
+  if(!isNZGeocode())return res.status(409).json({error:'Set geocoding country to New Zealand first'});
+  res.set('Cache-Control','no-store');
+  res.json(nzLocalAI.snapshot());
+});
 router.put('/ai-geocode/nz-local', platformOnly, async (req,res)=>{
   if(!isNZGeocode())return res.status(409).json({error:'Set geocoding country to New Zealand first'});
   const {enabled,model}=req.body||{};

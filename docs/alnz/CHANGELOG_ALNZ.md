@@ -3,6 +3,12 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-029
+- Distinguish real address fallback attempts and synthetic model tests, actual inference requests, evidence-preserving repairs, unique matches, runtime errors and skipped requests.
+- Break rejected attempts down by original LINZ ambiguity/unavailability, no usable proposal, unchanged formatting, invalid address, changed evidence, and repaired-address no match/ambiguity/unavailability/non-exact result. Record original matches and discarded in-flight results separately.
+- Add a platform-admin-only aggregate metrics endpoint and Refresh activity button, with immediate counter refresh after the fictional test. No addresses, model output or error text retained in diagnostics.
+- Existing local-only transport, resource/time limits, LINZ uniqueness and evidence validation, notification independence and no historical queue are unchanged. No model downloads or database changes.
+
 ## 20261227-028
 - Recognise clean NZ FLEX FENZ incident-type-first dispatch formats with one complete FENZ incident ID, without a parenthesised appliance prefix. Apply existing numbered-address and locality/cross-street rules; continue to require a unique offline LINZ match and do not substitute an intersection for a failed explicit numbered address.
 - Recognise abbreviated NZ POCSAG ambulance Ref job status reports with optional Unit prefix and optional receipt milestone. Show five or six reported milestones and dispatch-based intervals; never fabricate a receipt time. Preserve older formats and existing corruption, incomplete-message and rollover checks.

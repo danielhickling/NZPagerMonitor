@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {addressField,validateCandidate,availableModels,requestJson,infer,createEngine,DEFAULT,BASE}=require('../../backend/src/services/nzLocalAI');
+const {addressField,validateCandidate,assessCandidate,availableModels,requestJson,infer,createEngine,DEFAULT,BASE}=require('../../backend/src/services/nzLocalAI');
 const {parseFenz}=require('../../backend/src/utils/nzFenzGeocode');
 const pocsag=text=>({text,protocol:'POCSAG1200',country:'nz'});
 const flex=text=>({text,protocol:'FLEX',country:'nz',candidates:{alnzFenzContext:parseFenz(text)}});
@@ -123,4 +123,67 @@ test('observed Ollama response passes actual synthetic test and still requires u
   assert.deepEqual(seen,[field,'12 Example Rd Testville']);
   const unmatched=fixture({complete,lookup:async()=>({status:'not_found'})});
   assert.equal(await unmatched.engine.resolve(input),null);
+});
+
+test('diagnostic reason labels distinguish unchanged, invalid, absent and altered evidence',()=>{
+  for(const [candidate,reason] of [[null,'noProposal'],['','noProposal'],[42,'invalidProposal'],
+    ['12 EXAMPLE RDTESTVILLE','unchanged'],['13 EXAMPLE RD TESTVILLE','changedEvidence'],
+    ['12 DIFFERENT RD TESTVILLE','changedEvidence'],['12 EXAMPLE RDT ESTVILLE','invalidProposal']]){
+    assert.deepEqual(assessCandidate(field,candidate),{reason});
+    assert.equal(validateCandidate(field,candidate),null);
+  }
+  assert.deepEqual(assessCandidate(field,'12 Example Rd, Testville'),{candidate:'12 Example Rd Testville'});
+});
+test('diagnostics count prechecks separately from inference and repaired LINZ outcomes',async()=>{
+  for(const [opts,reason,modelRequests,validRepairs] of [
+    [{lookup:async()=>({status:'ambiguous'})},'originalAmbiguous',0,0],
+    [{lookup:async()=>({status:'unavailable'})},'originalUnavailable',0,0],
+    [{complete:async()=>null},'noProposal',1,0],
+    [{complete:async()=>field},'unchanged',1,0],
+    [{complete:async()=> '13 EXAMPLE RD TESTVILLE'},'changedEvidence',1,0],
+    [{complete:async()=> 'NOT AN ADDRESS'},'invalidProposal',1,0],
+    [{lookup:async()=>({status:'not_found'})},'repairNotFound',1,1],
+    [{lookup:async q=>({status:q===field?'not_found':'ambiguous'})},'repairAmbiguous',1,1],
+    [{lookup:async q=>({status:q===field?'not_found':'unavailable'})},'repairUnavailable',1,1],
+    [{lookup:async q=>q===field?{status:'not_found'}:{status:'matched',result:{provider:'not_linz'}}},'repairNotExact',1,1],
+  ]){
+    const {engine}=fixture(opts);
+    assert.equal(await engine.resolve(input),null);
+    const {counts,diagnostics}=engine.snapshot(),d=diagnostics.live;
+    assert.equal(counts.rejected,1);
+    assert.equal(d.attempted,1);
+    assert.equal(d.modelRequests,modelRequests);
+    assert.equal(d.validRepairs,validRepairs);
+    assert.equal(d.reasons[reason],1);
+    assert.equal(Object.values(d.reasons).reduce((a,b)=>a+b,0),d.rejected);
+    assert.equal(diagnostics.test.attempted,0);
+  }
+});
+test('diagnostics isolate synthetic tests, successful matches, pre-existing matches and runtime errors',async()=>{
+  const f=fixture();
+  assert.equal((await f.engine.test()).status,'test_passed');
+  assert.ok(await f.engine.resolve(input));
+  const snapshot=f.engine.snapshot();
+  assert.equal(snapshot.counts.attempted,2);
+  assert.equal(snapshot.counts.matched,1);
+  assert.equal(snapshot.diagnostics.live.attempted,1);
+  assert.equal(snapshot.diagnostics.live.matched,1);
+  assert.equal(snapshot.diagnostics.test.attempted,1);
+  assert.equal(snapshot.diagnostics.test.testPassed,1);
+  assert.equal(snapshot.diagnostics.test.matched,0);
+  assert.ok(!JSON.stringify(snapshot).includes(field));
+  snapshot.diagnostics.live.reasons.unchanged=99;
+  assert.equal(f.engine.snapshot().diagnostics.live.reasons.unchanged,0);
+  const good=fixture({lookup:async()=>match});await good.engine.resolve(input);
+  assert.equal(good.engine.snapshot().diagnostics.live.originalMatched,1);
+  assert.equal(good.engine.snapshot().diagnostics.live.modelRequests,0);
+  const bad=fixture({complete:async()=>{throw Error('private runtime failure');}});await bad.engine.resolve(input);
+  assert.equal(bad.engine.snapshot().diagnostics.live.runtimeErrors,1);
+  assert.equal(bad.engine.snapshot().diagnostics.live.modelRequests,1);
+  assert.ok(!JSON.stringify(bad.engine.snapshot()).includes('private runtime failure'));
+  const t=fixture({complete:async()=>field});
+  const result=await t.engine.test();
+  assert.deepEqual(result,{status:'rejected',reason:'unchanged'});
+  assert.equal(t.engine.snapshot().diagnostics.test.reasons.unchanged,1);
+  assert.equal(t.engine.snapshot().diagnostics.live.rejected,0);
 });

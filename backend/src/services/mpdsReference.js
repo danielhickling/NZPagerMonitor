@@ -219,6 +219,29 @@ function createStore({read,write,now=()=>new Date(),revision=randomUUID}){
       const reference=save({enabled:false,version,source,kind:'community',importedAt:now().toISOString(),entries:parsed.entries,suffixes:parsed.suffixes,blockedCodes:parsed.blockedCodes});
       return {reference,excluded:parsed.excluded};
     },
+    // The quick-import button explicitly confirms permission and enables
+    // display. Do not guess an edition or original source from a filename.
+    // Parsing and metadata validation finish before the single atomic write.
+    importFile(value){
+      if(value?.authorized!==true)throw Error('Import requires permission for private storage and display');
+      const filename=field(value.filename,210,true);
+      if(/[\\/]/.test(filename))throw Error('Provide a file name, not a path');
+      const type=/\.csv$/i.test(filename)?'csv':/\.txt$/i.test(filename)?'txt':null;
+      if(!type)throw Error('Choose a CSV or formatted community TXT file');
+      const kind=value.kind===undefined?'community':value.kind;
+      if(!['community','private'].includes(kind))throw Error('Invalid reference kind');
+      if(kind==='private'&&type!=='csv')throw Error('A private edition reference requires CSV');
+      const version=kind==='private'?field(value.version,120,true):
+        (field(value.version??'',120)||'Edition unspecified (local import)');
+      const source=kind==='private'?field(value.source,240,true):
+        (field(value.source??'',240)||'Local file: '+filename);
+      const parsed=type==='csv'?{entries:parseCsv(value.content),suffixes:[],blockedCodes:[],excluded:[]}:
+        parseCommunity(value.content);
+      if(!parsed.entries.length)throw Error('No unambiguous entries found in the file');
+      const reference=save({enabled:true,version,source,kind,importedAt:now().toISOString(),
+        entries:parsed.entries,suffixes:parsed.suffixes,blockedCodes:parsed.blockedCodes});
+      return {reference,excluded:parsed.excluded};
+    },
     removeReference(){return save({...EMPTY,entries:[]});}
   };
 }

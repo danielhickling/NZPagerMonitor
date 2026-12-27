@@ -203,3 +203,44 @@ test('existing private stored settings and official exact-code semantics remain 
   for(const code of ['RESP4','RESPA','RESPARCC','ECP1','HCP01','99B04G'])assert.equal(normalizeDispatchCode(code),code);
   assert.throws(()=>parseCsv(header+'\nRESP4,Response,Not a level,Example,'));
 });
+
+test('quick CSV import needs no manually entered metadata and immediately enables community display',()=>{
+  const f=fixture(),input={filename:'sample.csv',content:csv,authorized:true};
+  const {reference:r,excluded}=f.store.importFile(input);
+  assert.equal(r.enabled,true);assert.equal(r.kind,'community');assert.equal(r.entries.length,2);
+  assert.equal(r.version,'Edition unspecified (local import)');assert.equal(r.source,'Local file: sample.csv');
+  assert.deepEqual(excluded,[]);assert.deepEqual(f.store.get(),r);assert.equal(f.writes(),1);
+  for(const change of [{authorized:false},{filename:'bad.exe'},{filename:'../sample.csv'},
+    {filename:'dir\\sample.csv'},{content:'bad CSV'},{kind:'unknown'},{kind:'private'},
+    {kind:'private',version:'sample',source:''}]){
+    assert.throws(()=>f.store.importFile({...input,...change}));
+    assert.deepEqual(f.store.get(),r);assert.equal(f.writes(),1);
+  }
+  const updated=f.store.importFile({...input,kind:'private',version:'sample',source:'local sample'}).reference;
+  assert.equal(updated.enabled,true);assert.equal(updated.kind,'private');
+  assert.notEqual(updated.revision,r.revision);assert.equal(f.writes(),2);
+});
+test('quick TXT import keeps independent suffixes and excluded keys without a separate preview step',async()=>{
+  const f=fixture();
+  const {reference:r,excluded}=f.store.importFile({filename:'sample.TXT',content:wiki,authorized:true});
+  assert.equal(r.enabled,true);assert.equal(r.kind,'community');assert.equal(r.entries.length,6);
+  assert.equal(r.suffixes.length,2);assert.ok(excluded.length>=5);assert.ok(r.blockedCodes.includes('99B04X'));
+  assert.deepEqual(f.store.get(),r);
+  const {describeMpds,referenceIndex}=await import('../../frontend/src/utils/mpdsDisplay.mjs');
+  const index=referenceIndex(r);
+  assert.equal(describeMpds(pocsag('EXAM1 RED 1 99B04G SAMPLE'),r,index).componentOnly,true);
+  assert.equal(describeMpds(pocsag('EXAM1 RED 1 99B04X SAMPLE'),r,index).entry,null);
+  assert.throws(()=>f.store.importFile({filename:'sample.txt',content:'bad',authorized:true}));
+  assert.throws(()=>f.store.importFile({filename:'sample.txt',content:wiki,kind:'private',version:'sample',source:'sample',authorized:true}));
+  assert.equal(f.writes(),1);
+});
+test('quick import UI no longer needs a separate checkbox, mandatory community metadata or enable step',()=>{
+  const root=path.resolve(__dirname,'../..');
+  const ui=fs.readFileSync(path.join(root,'frontend/src/components/admin/MpdsReferenceConfig.jsx'),'utf8');
+  assert.match(ui,/useState\('community'\)/);
+  assert.match(ui,/request\('POST','\/file'/);
+  assert.match(ui,/kind==='private'&&\(!version\.trim\(\)\|\|!source\.trim\(\)\)/);
+  assert.doesNotMatch(ui,/type="checkbox"|Preview import|window\.confirm\('Replace/);
+  assert.match(ui,/current\?\.revision===result\.revision&&current\.enabled===true/);
+  assert.match(fs.readFileSync(path.join(root,'backend/src/routes/admin.js'),'utf8'),/router\.post\('\/mpds-reference\/file'/);
+});

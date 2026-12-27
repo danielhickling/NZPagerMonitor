@@ -28,23 +28,25 @@ export function MpdsReferenceProvider({children}){
     return data;
   },[allowed,token]);
   const refresh=useCallback(async(force=false)=>{
-    if(!allowed)return;
+    if(!allowed)return null;
     const id=++serial.current;
     const previous=latest.current?.token===token?latest.current:null;
     if(force||!previous)setLoading(true);
     try{
       const data=await request('GET',!force&&previous?'?revision='+encodeURIComponent(previous.reference.revision):'');
-      if(id!==serial.current)return;
+      if(id!==serial.current)return null;
       if(!data.notModified){
         if(typeof data.enabled!=='boolean'||!Array.isArray(data.entries)||typeof data.revision!=='string')throw Error('Invalid MPDS reference response');
         const next={token,reference:data};
         latest.current=next;setSnapshot(next);
       }
       setError(null);
+      return data.notModified?previous?.reference||null:data;
     }catch(e){
       if(id===serial.current){
         latest.current=null;setSnapshot(null);setError(e.message);
       }
+      return null;
     }finally{if(id===serial.current)setLoading(false);}
   },[allowed,token,request]);
   useEffect(()=>{

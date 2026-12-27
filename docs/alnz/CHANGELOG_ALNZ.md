@@ -3,6 +3,12 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-024
+- Simplify Settings → Site → MPDS Reference: select a CSV or supported community TXT file and click Import reference. The action confirms permission, validates before replacing the active reference, and enables display immediately. No mandatory metadata or separate checkbox for community files.
+- Default to an unverified community reference, record the local filename and unspecified edition instead of inventing provenance. Optional advanced details retain support for a private versioned CSV. TXT imports preserve independent suffixes and exclusions; CSV imports contain exact listed entries.
+- Show import success/counts or validation errors beside the button; refresh and verify the saved revision. Preserve previous references when validation fails. The existing private API routes remain compatible.
+- No new dependencies, database schema changes, receiver changes or external code-table distribution.
+
 ## 20261227-023
 - Add a private NZ Community Reference import workflow: copy source text from a permitted wiki reference, preview accepted entries and exclusions, then import and explicitly enable. Label community descriptions unverified; preserve source and revision. Nothing is fetched from RadioWiki or bundled in the public repository.
 - Exclude duplicate, unclear and unsupported code/qualifier rows. For community data only, independently listed base and protocol-specific suffix descriptions can be shown with an explicit components-only warning; excluded full keys never fall back. Private references still require an exact full code.

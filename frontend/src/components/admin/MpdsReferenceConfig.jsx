@@ -12,16 +12,11 @@ export default function MpdsReferenceConfig(){
   const [source,setSource]=useState('');
   const [file,setFile]=useState(null);
   const fileInput=useRef(null);
-  const [authorized,setAuthorized]=useState(false);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState(null);
   const [code,setCode]=useState('');
-  const [kind,setKind]=useState('private');
-  const [community,setCommunity]=useState('');
-  const [communityAuthorized,setCommunityAuthorized]=useState(false);
-  const [communityVersion,setCommunityVersion]=useState('NZ Community Reference — RadioWiki revision 6930 (2026-06-03)');
-  const [communitySource,setCommunitySource]=useState('https://www.radiowiki.org.nz/index.php?title=Ambulance_Chief_Complaint_Codes&oldid=6930');
-  const [preview,setPreview]=useState(null);
+  const [kind,setKind]=useState('community');
+  const [excluded,setExcluded]=useState([]);
   const parts=splitDispatchCode(code),{entry,componentOnly}=lookupDispatch(parts,reference,index);
   const count=reference?.entries?.length||0;
   function downloadTemplate(){
@@ -32,43 +27,37 @@ export default function MpdsReferenceConfig(){
   async function mutate(method,path,body,success){
     setBusy(true);setNotice(null);
     try{
-      await request(method,path,body);
-      await refresh(true);
-      setNotice({ok:true,text:success});return true;
+      const result=await request(method,path,body);
+      if(!result?.ok)throw Error('The server did not confirm the change.');
+      const current=await refresh(true);
+      setNotice({ok:!!current,text:current?success:success+' Status could not be refreshed; click Refresh.'});
+      return true;
     }catch(e){setNotice({ok:false,text:e.message});return false;}
     finally{setBusy(false);}
   }
+  const privateMetadataMissing=kind==='private'&&(!version.trim()||!source.trim());
+  const privateWrongFile=kind==='private'&&file&&!/\.csv$/i.test(file.name);
   async function importFile(){
-    if(!file||file.size>MAX_BYTES||!authorized)return;
-    if(count&&!window.confirm('Replace the entire existing reference? Display will be disabled until you enable it again.'))return;
-    setBusy(true);setNotice(null);
+    if(!file||file.size>MAX_BYTES||privateMetadataMissing||privateWrongFile)return;
+    setBusy(true);setNotice(null);setExcluded([]);
     try{
-      const csv=await file.text();
-      const result=await request('POST','/import',{csv,version,source,kind,authorized:true});
-      await refresh(true);
-      setNotice({ok:true,text:'Imported '+result.count+' entries. Review the reference before enabling display.'});
-      setFile(null);if(fileInput.current)fileInput.current.value='';setAuthorized(false);
+      const result=await request('POST','/file',{
+        filename:file.name,content:await file.text(),version,source,kind,authorized:true
+      });
+      if(result?.ok!==true||result.enabled!==true||!Number.isInteger(result.count)||result.count<1)throw Error('The server did not confirm the import. Check Reference status before retrying.');
+      const current=await refresh(true);
+      const verified=current?.revision===result.revision&&current.enabled===true;
+      const countText='Imported '+result.count.toLocaleString()+' codes'+(result.suffixCount?' and '+result.suffixCount+' suffix components':'')+'.';
+      setNotice({ok:verified,text:countText+(verified?' Interpretation enabled.':' Could not confirm refreshed status; click Refresh.')+(result.excludedCount?' '+result.excludedCount+' unclear or duplicate row occurrences excluded.':'')});
+      setExcluded(Array.isArray(result.excluded)?result.excluded:[]);
+      setFile(null);if(fileInput.current)fileInput.current.value='';
     }catch(e){setNotice({ok:false,text:e.message});}
     finally{setBusy(false);}
-  }
-  async function previewCommunity(){
-    setBusy(true);setNotice(null);setPreview(null);
-    try{setPreview(await request('POST','/community-preview',{text:community}));}
-    catch(e){setNotice({ok:false,text:e.message});}
-    finally{setBusy(false);}
-  }
-  async function importCommunity(){
-    if(!preview?.count||!communityAuthorized)return;
-    if(count&&!window.confirm('Replace the entire existing reference with the unverified community reference?'))return;
-    const ok=await mutate('POST','/community-import',{text:community,version:communityVersion,source:communitySource,authorized:true},
-      'Community reference imported. Review the lookup results, then enable display.');
-    if(ok){setCommunity('');setPreview(null);setCommunityAuthorized(false);}
   }
   const blocked=busy||loading;
   return <div style={{maxWidth:'680px'}}>
     <h2 style={{display:'flex',alignItems:'center',gap:'.5rem',fontSize:'1rem'}}><ClipboardList size={16}/> Ambulance code reference</h2>
     <p style={hint}>Optional display-only interpretation for recognised New Zealand POCSAG ambulance message headers. MPDS and local RESP, RESPA, ECP and HCP codes. No clinical classifications are bundled. No AI prediction, dispatch priority calculation or external notification changes.</p>
-    {notice&&<p role="status" style={{...hint,color:notice.ok?'var(--accent-green)':'var(--accent-red)'}}>{notice.text}</p>}
     {error&&<p role="alert" style={{...hint,color:'var(--accent-red)'}}>{error}</p>}
     <div className="pm-card" style={{marginBottom:'1rem'}}>
       <div className="pm-section-title">Reference status</div>
@@ -90,52 +79,36 @@ export default function MpdsReferenceConfig(){
       <button className="pm-btn" style={{marginLeft:'.5rem'}} disabled={blocked} onClick={()=>refresh(true)}><RefreshCw size={13}/> Refresh</button>
     </div>
     <div className="pm-card" style={{marginBottom:'1rem'}}>
-      <div className="pm-section-title">Import authorised reference CSV</div>
-      <p style={hint}>Supply your own permitted, versioned reference, using one exact complete determinant code per row. The template is empty; we do not supply or generate clinical code meanings. Import replaces the previous reference only after the entire file passes validation.</p>
-      <button className="pm-btn" onClick={downloadTemplate}><Download size={13}/> Download CSV template</button>
-      <div style={{marginTop:'.75rem'}}>
+      <div className="pm-section-title">Import reference</div>
+      <label className="pm-label" htmlFor="mpds-file">Choose CSV or community TXT file</label>
+      <input className="pm-input" id="mpds-file" ref={fileInput} type="file" accept=".csv,.txt,text/csv,text/plain" disabled={blocked} onChange={e=>{
+        const f=e.target.files?.[0]||null;
+        setNotice(null);setExcluded([]);
+        if(f&&(!/\.(csv|txt)$/i.test(f.name)||f.size>MAX_BYTES||!f.size)){
+          setNotice({ok:false,text:'Choose a non-empty CSV or community TXT file no larger than 512 KiB.'});setFile(null);e.target.value='';
+        }else setFile(f);
+      }}/>
+      <p style={hint}>Import confirms you have permission for private storage and display, replaces the existing reference and enables interpretation. By default, imported labels are community-supplied and unverified.</p>
+      <button className="pm-btn pm-btn-primary" disabled={blocked||!reference||!file||privateMetadataMissing||!!privateWrongFile} onClick={importFile}><Upload size={13}/> {busy?'Working…':'Import reference'}</button>
+      {privateMetadataMissing&&<p style={hint}>For a private edition reference, enter its edition and source below, or select Community reference.</p>}
+      {privateWrongFile&&<p style={hint}>Private edition references require CSV. Select Community reference to import TXT.</p>}
+      {!reference&&!loading&&<p style={hint}>Reference unavailable. Refresh the status before importing.</p>}
+      {notice&&<p role={notice.ok?'status':'alert'} style={{...hint,color:notice.ok?'var(--accent-green)':'var(--accent-red)'}}>{notice.text}</p>}
+      {!!excluded.length&&<details style={hint}><summary>Excluded rows (up to 100)</summary><ul>{excluded.map((e,i)=><li key={i}>Line {e.line}: {e.key||'—'} — {e.reason}</li>)}</ul></details>}
+      <details style={{marginTop:'.9rem'}}>
+        <summary style={hint}>Reference details (optional)</summary>
         <label className="pm-label" htmlFor="mpds-kind">Reference type</label>
         <select className="pm-input" id="mpds-kind" value={kind} onChange={e=>setKind(e.target.value)} disabled={blocked}>
-          <option value="private">Private edition reference</option>
           <option value="community">Community reference (unverified)</option>
+          <option value="private">Private edition reference</option>
         </select>
-        <label className="pm-label" htmlFor="mpds-version">Reference version / edition</label>
+        <label className="pm-label" htmlFor="mpds-version">Reference version / edition{kind==='private'?' (required)':''}</label>
         <input className="pm-input" id="mpds-version" maxLength={120} value={version} onChange={e=>setVersion(e.target.value)} placeholder="Actual edition or revision" disabled={blocked}/>
-        <label className="pm-label" htmlFor="mpds-source" style={{marginTop:'.65rem'}}>Source</label>
-        <input className="pm-input" id="mpds-source" maxLength={240} value={source} onChange={e=>setSource(e.target.value)} placeholder="Authorised local reference source" disabled={blocked}/>
-        <label className="pm-label" htmlFor="mpds-file" style={{marginTop:'.65rem'}}>CSV file (up to 5,000 entries / 512 KiB)</label>
-        <input className="pm-input" id="mpds-file" ref={fileInput} type="file" accept=".csv,text/csv" disabled={blocked} onChange={e=>{
-          const f=e.target.files?.[0]||null;
-          if(f&&f.size>MAX_BYTES){setNotice({ok:false,text:'CSV is larger than 512 KiB.'});setFile(null);e.target.value='';}
-          else setFile(f);
-        }}/>
-        <p style={{...hint,overflowWrap:'anywhere'}}>Columns: <code>{template.trim()}</code>. Use CSV UTF-8 and quote descriptions containing commas.</p>
-        <label style={{display:'flex',alignItems:'flex-start',gap:'.5rem',fontSize:'.8rem',margin:'.75rem 0'}}>
-          <input type="checkbox" checked={authorized} disabled={blocked} onChange={e=>setAuthorized(e.target.checked)}/>
-          I have permission to store and display this reference privately on this installation.
-        </label>
-        <button className="pm-btn pm-btn-primary" disabled={blocked||!reference||!file||!version.trim()||!source.trim()||!authorized} onClick={importFile}><Upload size={13}/> Import reference</button>
-      </div>
-    </div>
-    <div className="pm-card" style={{marginBottom:'1rem'}}>
-      <div className="pm-section-title">NZ Community Reference — import wiki source</div>
-      <p style={hint}>Optional, unofficial reference. Open <a href="https://www.radiowiki.org.nz/index.php?title=Ambulance_Chief_Complaint_Codes&oldid=6930" target="_blank" rel="noreferrer">RadioWiki revision 6930</a>, select View source and copy the source text (including headings and preformatted sections). Paste here only if permitted. Nothing is downloaded or bundled by NZ Pager Monitor. Do not label this source as MPDS v15.0.</p>
-      <label className="pm-label" htmlFor="community-version">Revision</label>
-      <input className="pm-input" id="community-version" value={communityVersion} maxLength={120} disabled={blocked} onChange={e=>setCommunityVersion(e.target.value)}/>
-      <label className="pm-label" htmlFor="community-source">Source</label>
-      <input className="pm-input" id="community-source" value={communitySource} maxLength={240} disabled={blocked} onChange={e=>setCommunitySource(e.target.value)}/>
-      <label className="pm-label" htmlFor="community-text">Copied wiki source (not page HTML)</label>
-      <textarea className="pm-input" id="community-text" rows={7} value={community} disabled={blocked} onChange={e=>{setCommunity(e.target.value);setPreview(null);setCommunityAuthorized(false);}} spellCheck={false}/>
-      <button className="pm-btn" disabled={blocked||!community.trim()||new Blob([community]).size>MAX_BYTES} onClick={previewCommunity}>Preview import</button>
-      {preview&&<div role="status" style={hint}>
-        <p>{preview.count} accepted code entries · {preview.suffixCount} separately listed suffix components · {preview.excludedCount} exclusions (duplicate occurrences or unclear/unsupported rows).</p>
-        {!!preview.excluded.length&&<details><summary>Review exclusions (up to 100)</summary><ul>{preview.excluded.map((e,i)=><li key={i}>Line {e.line}: {e.key||'—'} — {e.reason}</li>)}</ul></details>}
-        <p>Community labels may be incomplete or incorrect. Even independently listed base and suffix descriptions do not establish validity of a full combined code.</p>
-        <label style={{display:'flex',alignItems:'flex-start',gap:'.5rem',margin:'.6rem 0'}}>
-          <input type="checkbox" checked={communityAuthorized} disabled={blocked} onChange={e=>setCommunityAuthorized(e.target.checked)}/> I have permission for private storage and display and understand this reference is unverified.
-        </label>
-        <button className="pm-btn pm-btn-primary" disabled={blocked||!preview.count||!communityAuthorized||!communitySource.trim()||!communityVersion.trim()} onClick={importCommunity}><Upload size={13}/> Import community reference</button>
-      </div>}
+        <label className="pm-label" htmlFor="mpds-source">Source{kind==='private'?' (required)':''}</label>
+        <input className="pm-input" id="mpds-source" maxLength={240} value={source} onChange={e=>setSource(e.target.value)} placeholder="Actual reference source" disabled={blocked}/>
+        <p style={hint}>UTF-8 CSV: up to 5,000 entries / 512 KiB. Quote descriptions containing commas. Community TXT must contain the supported wiki source headings and preformatted blocks; it can include independent suffix descriptions.</p>
+        <button className="pm-btn" onClick={downloadTemplate}><Download size={13}/> Download CSV template</button>
+      </details>
     </div>
     <div className="pm-card" style={{marginBottom:'1rem'}}>
       <div className="pm-section-title">Code lookup</div>

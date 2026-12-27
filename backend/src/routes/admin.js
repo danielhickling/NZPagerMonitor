@@ -1294,6 +1294,14 @@ router.post('/mpds-reference/import', (req,res)=>{
     res.json({ok:true,revision:r.revision,count:r.entries.length});
   }catch(e){res.status(400).json({error:e.message});}
 });
+router.post('/mpds-reference/file', (req,res)=>{
+  try{
+    const {reference:r,excluded}=mpdsReference.importFile(req.body);
+    addAuditLog(req.session?.username||'admin','mpds_reference.file_import',`entries=${r.entries.length} suffixes=${r.suffixes.length}`);
+    res.json({ok:true,revision:r.revision,count:r.entries.length,suffixCount:r.suffixes.length,
+      excludedCount:excluded.length,excluded:excluded.slice(0,100),enabled:r.enabled});
+  }catch(e){res.status(400).json({error:e.message});}
+});
 router.post('/mpds-reference/community-preview', (req,res)=>{
   try{
     const parsed=mpdsReference.parseCommunity(req.body?.text);

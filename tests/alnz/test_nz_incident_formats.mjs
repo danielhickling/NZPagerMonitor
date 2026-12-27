@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
-import {parseJobTimeline,formatJobDuration} from '../../frontend/src/utils/nzJobTimeline.mjs';
+import {parseJobTimeline,formatJobDuration,jobMilestones} from '../../frontend/src/utils/nzJobTimeline.mjs';
 import {detectDispatch,describeMpds,referenceIndex} from '../../frontend/src/utils/mpdsDisplay.mjs';
 import * as uiEvent from '../../frontend/src/utils/fenzEvent.mjs';
 const require=createRequire(import.meta.url);
@@ -73,6 +73,42 @@ test('job timeline returns elapsed intervals but no fabricated dispatch time; va
   assert.equal(parseJobTimeline(pocsag(text.replace('10:16','09:59'))).intervals,null);
   for(const bad of [text.replace('10:16','24:01'),text.replace('Located:10:16',''),text+'\u0001',text+' (Part 1 of 2)'])assert.equal(parseJobTimeline(pocsag(bad)),null);
   assert.equal(parseJobTimeline(flex(text)),null);
+});
+const refText="Unit:EXAM2 Ref:0001-1-2026/01/02 Rec'd:10:00Disp:10:05Resp:10:05Loc:10:13Dep:10:35Dest:10:45";
+test('abbreviated Ref status includes six reported milestones and real dispatch intervals',()=>{
+  const t=parseJobTimeline(pocsag(refText));
+  assert.equal(t.unit,'EXAM2');
+  assert.equal(t.job,'0001-1-2026/01/02');
+  assert.deepEqual(t.intervals,{toLocated:8,onScene:22,transport:10,total:40,
+    receiptToDispatch:5,dispatchToResponse:0,dispatchToLocated:8,
+    dispatchToDestination:40,receiptToDestination:45});
+  assert.deepEqual(jobMilestones(t),[
+    ['Received','10:00',null],['Dispatched','10:05',5],
+    ['Responded','10:05',0],['Located (arrival)','10:13',8],
+    ['Departed (transport)','10:35',22],['Destination','10:45',10]
+  ]);
+  assert.deepEqual(jobMilestones(parseJobTimeline(pocsag(text))).map(r=>r[0]),
+    ['Responded','Located (arrival)','Departed (transport)','Destination']);
+  assert.deepEqual(location.parseLocation(refText,'nz',null,'POCSAG1200'),{lat:null,lng:null,candidates:[]});
+  assert.equal(parseJobTimeline(pocsag(refText.replace("Rec'd","Rec’d"))).dispatch,'10:05');
+  const delayed=parseJobTimeline(pocsag(refText.replace('Resp:10:05','Resp:10:07')));
+  assert.equal(delayed.intervals.dispatchToLocated,8);
+  assert.equal(delayed.intervals.toLocated,6);
+});
+test('abbreviated Ref validation and midnight handling',()=>{
+  const midnight=parseJobTimeline(pocsag(refText.replace('10:00','23:55')
+    .replaceAll('10:05','00:00').replace('10:13','00:08').replace('10:35','00:30').replace('10:45','00:40')));
+  assert.equal(midnight.rollover,true);
+  assert.equal(midnight.intervals.receiptToDestination,45);
+  const ambiguous=parseJobTimeline(pocsag(refText.replace('Disp:10:05','Disp:09:05')));
+  assert.equal(ambiguous.intervals,null);
+  assert.equal(jobMilestones(ambiguous).length,6);
+  assert.ok(jobMilestones(ambiguous).every(r=>r[2]==null));
+  for(const bad of [refText.replace('10:13','24:00'),refText.replace('10:13','10:60'),
+    refText.replace('Disp:10:05',''),refText+' (Part 1 of 2)',refText+'\u0001',
+    refText.replace("Rec'd","Unrelated")])assert.equal(parseJobTimeline(pocsag(bad)),null,bad);
+  assert.equal(parseJobTimeline({...pocsag(refText),multipart_status:'inferred'}),null);
+  assert.equal(parseJobTimeline(flex(refText)),null);
 });
 test('FENZ literal event number exact matching and FTS query, no alias or prefix false positives',()=>{
   assert.equal(event.normalizeFenzEvent(' #f1234567 '),'F1234567');

@@ -3,6 +3,12 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-027
+- Support complete abbreviated NZ POCSAG ambulance Ref status reports: Received, Dispatched, Responded, Located, Departed and Destination. Preserve the reference and literal reported times.
+- Show dispatch-to-arrival, on-scene and transport in the compact summary; expanded rows show each milestone, elapsed intervals, dispatch-to-destination and receipt-to-destination. Keep older four-milestone Job # reports working without inventing dispatch times.
+- Retain bounded midnight-rollover and invalid/ambiguous timestamp handling; exclude Ref status reports from NZ address extraction. No raw message, database schema, LINZ data, reference or receiver setting changes.
+- Add synthetic regression coverage for both formats, zero-minute intervals, reported dispatch vs response, rollover, malformed reports and geocoding exclusion.
+
 ## 20261227-026
 - Recognise alphabetic FRU callsigns in clean NZ ambulance POCSAG headers, retaining strict priority/code recognition and existing local reference matching.
 - Automatically highlight literal received priority words and optional priority digits in NZ ambulance rows, with readable colours and existing custom highlighting elsewhere. This is independent of optional reference display.

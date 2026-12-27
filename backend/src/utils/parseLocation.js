@@ -614,7 +614,7 @@ function parseLocation(text, countryCode = 'si', homeHint = null, protocol = nul
       return {lat:null,lng:null,candidates:[]};
     if (pocsag) {
       // Status reports contain time and job numbers, not street addresses.
-      if (/^\s*Unit\s*:\s*[A-Z0-9-]+\s+Job\s*#/i.test(text)) return {lat:null,lng:null,candidates:[]};
+      if (/^\s*Unit\s*:\s*[A-Z0-9-]+\s+(?:Job\s*#|Ref\s*:)/i.test(text)) return {lat:null,lng:null,candidates:[]};
       // Strip only the known response-form tail after an explicit address.
       // Never remove words from the actual address or original stored page.
       const field = /\bFlat\s*\/\s*Unit\s*:/i.exec(text);

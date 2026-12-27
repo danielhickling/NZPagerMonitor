@@ -67,6 +67,10 @@ is required for this setup.
    **Test local model**. It uses the fictional address
    `12 EXAMPLE RDTESTVILLE` and expects an evidence-preserving format repair,
    without using real messages or performing a map lookup.
+   Build 021 also accepts normal comma-separated output such as
+   `12 Example Rd, Testville`, normalizing it to spaces. If Build 020 rejected
+   that result, update the application without reinstalling Ollama and repeat
+   the test.
 4. If the test succeeds, enable local AI assistance and save. If it fails,
    keep the feature disabled and inspect the runtime and host resource status.
 5. Review the aggregate activity counts and System Health. These counters

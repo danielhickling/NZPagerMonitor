@@ -3,6 +3,11 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-021
+- Accept normal commas between alphabetic address words from the local AI model, normalizing them to spaces before evidence comparison and offline LINZ lookup. Keep numeric punctuation, changed house/unit numbers, added/changed locality, injected content and ambiguous or absent LINZ results rejected.
+- Align the local model prompt with the successful Raspberry Pi diagnostic, using plain address data and a separate fictional example. Add regression coverage for the observed Ollama JSON response, the synthetic test, and the unique-match requirement on live messages.
+- App-only correction; no Ollama reinstall, model download, receiver setting, database migration or permission change. Repeat the local AI test before enabling.
+
 ## 20261227-020
 - Add opt-in NZ local Ollama assistance under Settings → Site → AI Geocode, replacing inherited cloud controls for the NZ geocoding country. Retain prior legacy settings but do not use or probe those providers in NZ forward geocoding.
 - Try a constrained formatting repair only after ordinary NZ geocoding fails for eligible numbered FLEX or POCSAG address fields. Reject changed numbers, spelling, locality, partial messages, ambiguous/unavailable LINZ results and unsupported formats; accept only unique offline LINZ matches.

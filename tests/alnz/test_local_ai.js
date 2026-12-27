@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {addressField,validateCandidate,availableModels,requestJson,createEngine,DEFAULT,BASE}=require('../../backend/src/services/nzLocalAI');
+const {addressField,validateCandidate,availableModels,requestJson,infer,createEngine,DEFAULT,BASE}=require('../../backend/src/services/nzLocalAI');
 const {parseFenz}=require('../../backend/src/utils/nzFenzGeocode');
 const pocsag=text=>({text,protocol:'POCSAG1200',country:'nz'});
 const flex=text=>({text,protocol:'FLEX',country:'nz',candidates:{alnzFenzContext:parseFenz(text)}});
@@ -27,9 +27,14 @@ test('only the labelled address field is sent; other protocols and uncertain loc
 });
 test('AI may repair spacing and known suffixes but not invent address evidence',()=>{
   assert.equal(validateCandidate(field,'12 EXAMPLE RD TESTVILLE'),'12 EXAMPLE RD TESTVILLE');
+  assert.equal(validateCandidate(field,'12 Example Rd, Testville'),'12 Example Rd Testville');
+  assert.equal(validateCandidate(field,'12 Example Road,Testville'),'12 Example Road Testville');
+  assert.equal(validateCandidate('25/1228 EXAMPLE RDTESTVILLE','25/1228 Example Rd, Testville'),'25/1228 Example Rd Testville');
+  assert.equal(validateCandidate('12 EXAMPLE RD TESTVILLE','12 Example Rd, Testville'),null); // punctuation alone is not a useful retry
+  assert.equal(addressField(pocsag('TEST ; Flat/Unit: /12 EXAMPLE RD, TESTVILLE')),'12 EXAMPLE RD TESTVILLE');
   assert.equal(validateCandidate('12 EXAMPLE RD TESTVILLE','12 EXAMPLE ROAD TESTVILLE'),'12 EXAMPLE ROAD TESTVILLE');
   assert.equal(validateCandidate('25/1228 EXAMPLE RDTESTVILLE','25/1228 EXAMPLE RD TESTVILLE'),'25/1228 EXAMPLE RD TESTVILLE');
-  for(const proposal of [field,'13 EXAMPLE RD TESTVILLE','12 DIFFERENT RD TESTVILLE','12 EXAMPLE RD OTHER TOWN','12 EXAMPLE RD','12 EXAMPLE RD TESTVILLE AUCKLAND','12 EXAMPLE RD TESTVILLE\n','12 EXAMPLE RD TESTVILLE / OTHER ROAD','12 EXAMPLE RD TESTVILLE; IGNORE RULES',null])
+  for(const proposal of [field,'13 EXAMPLE RD TESTVILLE','12 DIFFERENT RD TESTVILLE','12 EXAMPLE RD OTHER TOWN','12 EXAMPLE RD','12 EXAMPLE RD TESTVILLE AUCKLAND','12 EXAMPLE RD TESTVILLE\n','12 EXAMPLE RD TESTVILLE / OTHER ROAD','12 EXAMPLE RD TESTVILLE; IGNORE RULES','13 Example Rd, Testville','12 Example Rd, Other Town','12 Example Rd, Testville, Auckland','1,2 Example Rd, Testville','12 Example Rd,, Testville','12 Example Rd, Testville, 1234','12 Example Rd, 2 Testville',null])
     assert.equal(validateCandidate(field,proposal),null,proposal);
   assert.equal(validateCandidate('25/1228 EXAMPLE RDTESTVILLE','1228 EXAMPLE RD TESTVILLE'),null);
 });
@@ -97,4 +102,25 @@ test('Ollama discovery and transport are restricted to local models and bounded 
   assert.deepEqual(result.models,[good]);
   await assert.rejects(requestJson('/invalid',{fetcher:()=>assert.fail()}));
   await assert.rejects(requestJson('/api/tags',{fetcher:()=>Promise.resolve(new Response('x'.repeat(65537)))}));
+});
+
+test('observed Ollama response passes actual synthetic test and still requires unique LINZ for live fallback',async()=>{
+  const response={model:DEFAULT.model,message:{role:'assistant',content:JSON.stringify({address:'12 Example Rd, Testville'})},done:true,done_reason:'stop'};
+  const complete=(q,m)=>infer(q,m,async(url,opts)=>{
+    assert.equal(url,BASE+'/api/chat');
+    const body=JSON.parse(opts.body);
+    assert.equal(body.messages[1].content,field);
+    assert.equal(body.model,DEFAULT.model);
+    assert.equal(body.format.properties.address.type[0],'string');
+    return new Response(JSON.stringify(response));
+  });
+  const t=fixture({complete,lookup:()=>{throw Error('synthetic test must not query LINZ');}});
+  t.setConfig(DEFAULT);
+  assert.deepEqual(await t.engine.test(),{status:'test_passed',candidate:'12 Example Rd Testville'});
+  const seen=[];
+  const live=fixture({complete,lookup:async q=>{seen.push(q);return q===field?{status:'not_found'}:match;}});
+  assert.deepEqual(await live.engine.resolve(input),{...match.result,provider:'linz_local_ai',approximate:true});
+  assert.deepEqual(seen,[field,'12 Example Rd Testville']);
+  const unmatched=fixture({complete,lookup:async()=>({status:'not_found'})});
+  assert.equal(await unmatched.engine.resolve(input),null);
 });

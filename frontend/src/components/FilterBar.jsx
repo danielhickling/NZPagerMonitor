@@ -237,7 +237,7 @@ function SourceFilterDropdown({ sources, selected, onChange }) {
 }
 
 export default function FilterBar({ filters, onChange, groups=[], aliases=[], sources=[], paused, onTogglePause, newCount,
-  pageSize, onPageSize, pageOptions, page, totalPages, onPage, totalMessages }) {
+  pageSize, onPageSize, pageOptions, page, totalPages, onPage, totalMessages, codeCategories=null, communityReference=false }) {
   const { t } = useTranslation();
 
   const hasProtocol = (filters.protocol || 'all') !== 'all';
@@ -269,7 +269,7 @@ export default function FilterBar({ filters, onChange, groups=[], aliases=[], so
             onChange={ids => onChange({ ...filters, alias: ids })} />
         </div>
 
-        {(hasText || hasAlias || hasGroup || hasSource || hasProtocol) && (
+        {(hasText || hasAlias || hasGroup || hasSource || hasProtocol || filters.dispatch) && (
           <button onClick={() => onChange({ capcode:'', keyword:'', alias:[], group:[], source:[], protocol:'all' })}
             style={{ background:'none', border:'none', cursor:'pointer', color:'var(--text-3)', padding:'0.15rem', flexShrink:0 }}
             title={t('filterBar.clearAll')}>
@@ -347,6 +347,16 @@ export default function FilterBar({ filters, onChange, groups=[], aliases=[], so
         </button>
       </div>
 
+      {codeCategories&&<div style={{...S.row,paddingTop:0}}>
+        <label style={S.label} htmlFor="dispatch-category">Ambulance category</label>
+        <select id="dispatch-category" style={{...S.select,maxWidth:'100%'}} value={filters.dispatch||''}
+          onChange={e=>onChange({...filters,dispatch:e.target.value})}>
+          <option value="">All categories</option>
+          {filters.dispatch&&!codeCategories.some(c=>c.key===filters.dispatch)&&<option value={filters.dispatch}>{filters.dispatch} (0)</option>}
+          {codeCategories.map(c=><option key={c.key} value={c.key}>{c.key}{c.label?' — '+c.label:''} ({c.count})</option>)}
+        </select>
+        <span style={S.label}>Counts: loaded feed messages only{communityReference?' · community labels unverified':''}</span>
+      </div>}
       <style>{`
         @media(max-width:600px){.pm-filter-desktop-only{display:none!important}}
       `}</style>

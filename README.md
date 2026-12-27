@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--022-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--023-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261227-022** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261227-023** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,18 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 023: NZ ambulance community reference
+
+The private **Settings → Site → MPDS Reference** page now accepts a
+user-supplied, permission-confirmed copy of RadioWiki source text or a
+versioned CSV. Preview exclusions before importing; duplicate codes and
+uncertain descriptions are omitted. Community matches are labelled unverified,
+and independently listed base/suffix components are never shown as an exact
+full-code match. The public repository does not include the code table.
+RESP, RESPA, ECP and HCP headers are supported alongside MPDS. The feed has
+a category filter with counts of currently loaded messages, not incident
+counts or historical statistics. See [community setup](docs/alnz/UPGRADE_023.md).
 
 ## Build 022: private, versioned MPDS reference
 

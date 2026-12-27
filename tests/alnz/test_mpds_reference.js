@@ -119,3 +119,87 @@ test('source integration: private protected route, no feed/notification payload 
   assert.match(read('frontend/src/components/MessageRow.jsx'),/const mpds=describeMpds\(msg,mpdsReference,mpdsIndex\)/);
   assert.match(read('frontend/public/sw.js'),/url\.pathname\.startsWith\('\/admin\/'\)/);
 });
+
+// Locally supplied source text, all clinical descriptions fictional.
+const wiki=`=== Fictional complaint ===
+<pre>
+99B04  Base sample
+99B05  Conflicting sample
+99B05  Another sample
+99B06  Uncertain ??
+99B04X Uncertain ??
+99B09  another base
+Suffixes:
+G = Example qualifier
+X = Another qualifier
+Q = ??
+P = One qualifier
+P = Other qualifier
+</pre>
+=== (RESP) Response Codes ===
+<pre>
+RESP4  Example response
+RESP5  ??
+</pre>
+=== (RESPA) Air Response Codes ===
+<pre>
+RESPARCC Example air
+</pre>
+=== (ECP) Example ===
+<pre>
+ECP1 Example ECP
+</pre>
+=== (HCP) Example ===
+<pre>
+HCP01 Example referral
+</pre>`;
+test('community import skips uncertain and duplicate keys, stores explicit independent suffixes, requires private permission',()=>{
+  const {parseCommunity}=require('../../backend/src/services/mpdsReference');
+  const parsed=parseCommunity(wiki);
+  assert.deepEqual(parsed.entries.map(e=>e.code),['99B04','99B09','RESP4','RESPARCC','ECP1','HCP01']);
+  assert.deepEqual(parsed.suffixes.map(s=>s.suffix),['G','X']);
+  assert.ok(parsed.blockedCodes.includes('99B04X'));
+  assert.ok(parsed.blockedCodes.includes('99B05'));
+  assert.equal(parsed.entries[0].level_label,'Bravo');
+  assert.ok(parsed.excluded.length>=5);
+  assert.throws(()=>parseCommunity('=== Mystery ===\n<pre>\n99B04 label'));
+  assert.throws(()=>parseCommunity('x'.repeat(MAX_CSV_BYTES+1)));
+  const f=fixture();
+  const args={version:'fictional revision',source:'fictional source',text:wiki};
+  assert.throws(()=>f.store.importCommunity(args));assert.equal(f.writes(),0);
+  const result=f.store.importCommunity({...args,authorized:true});
+  assert.equal(result.reference.kind,'community');assert.equal(f.store.get().enabled,false);
+  assert.equal(f.store.get().suffixes.length,2);
+  assert.ok(f.store.get().blockedCodes.includes('99B04X'));
+  assert.equal(f.store.get().text,undefined);
+});
+test('local code families and separately listed components are distinct; no ambiguous or private fallback',async()=>{
+  const {describeMpds,referenceIndex,detectDispatch,dispatchCategories,dispatchCategory,splitDispatchCode}=await import('../../frontend/src/utils/mpdsDisplay.mjs');
+  const f=fixture();f.store.importCommunity({version:'fictional revision',source:'fictional source',text:wiki,authorized:true});
+  const ref=f.store.setEnabled(true),index=referenceIndex(ref);
+  const a=describeMpds(pocsag('EXAM1 RED 1 99B04G SAMPLE'),ref,index);
+  assert.equal(a.entry.suffix_label,'Example qualifier');assert.equal(a.componentOnly,true);
+  assert.equal(a.kind,'community');assert.equal(a.receivedPriority,'RED 1');
+  for(const code of ['99B04X','99B04Q','99B05G','99B04P','99B04Z'])
+    assert.equal(describeMpds(pocsag('EXAM1 RED 1 '+code+' SAMPLE'),ref,index).entry,null);
+  assert.equal(describeMpds(pocsag('EXAM1 RED 1 99B04 SAMPLE'),ref,index).componentOnly,false);
+  const msgs=['EXAM1 ORANGERESP4 SAMPLE','EXAM1 ORANGE 2 RESPARCC SAMPLE','EXAM1 RED ECP1 SAMPLE','EXAM1 RED HCP01 SAMPLE','EXAM1 RED 1 99B04G SAMPLE','EXAM1 RED 1 99B04 SAMPLE'].map(pocsag);
+  assert.equal(detectDispatch(msgs[0]).receivedPriority,'ORANGE');
+  assert.equal(describeMpds(msgs[0],ref,index).entry.determinant_label,'Example response');
+  assert.equal(detectDispatch(msgs[1]).family,'RESPA');
+  assert.deepEqual(msgs.map(dispatchCategory),['RESP','RESPA','ECP','HCP','MPDS 99','MPDS 99']);
+  assert.equal(dispatchCategories(msgs,ref).find(c=>c.key==='MPDS 99').count,2);
+  for(const bad of ['EXAM1 RED 1 RESP4 SAMPLE 99B04','EXAM1 RED 1 RESP42','EXAM1 RED 1 RESPA123','EXAM1 RED 1 RESP4PARTIAL','EXAM1 RED 1 99B04\x01'])
+    assert.equal(detectDispatch(pocsag(bad)),null,bad);
+  assert.equal(splitDispatchCode('RESP4').family,'RESP');
+  assert.equal(detectDispatch({...msgs[0],protocol:'FLEX'}),null);
+});
+test('existing private stored settings and official exact-code semantics remain compatible',async()=>{
+  const f=fixture(),r=f.store.importReference(importInput);
+  const legacy={...r};delete legacy.kind;delete legacy.suffixes;delete legacy.blockedCodes;f.corrupt(legacy);
+  assert.equal(f.store.get().kind,'private');assert.deepEqual(f.store.get().suffixes,[]);
+  assert.equal(f.store.get().entries.length,2);
+  const {normalizeDispatchCode}=require('../../backend/src/services/mpdsReference');
+  for(const code of ['RESP4','RESPA','RESPARCC','ECP1','HCP01','99B04G'])assert.equal(normalizeDispatchCode(code),code);
+  assert.throws(()=>parseCsv(header+'\nRESP4,Response,Not a level,Example,'));
+});

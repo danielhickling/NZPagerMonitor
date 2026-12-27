@@ -1,5 +1,5 @@
 // Display-only recognition of the observed NZ ambulance paging header.
-// Do not infer severity, protocol names or suffix meanings from code syntax.
+// No inference from code syntax or from received priority.
 export function splitMpdsCode(value){
   if(typeof value!=='string'||value.length>16||/[\x00-\x1f\x7f\uFFFD]/.test(value))return null;
   const m=/^(\d{1,2})([A-EO])(\d{2})([A-Z]{0,4})$/i.exec(value.trim());
@@ -7,30 +7,78 @@ export function splitMpdsCode(value){
   const protocol=m[1].padStart(2,'0'),level=m[2].toUpperCase(),determinant=m[3],suffix=m[4].toUpperCase();
   return {code:protocol+level+determinant+suffix,protocol,level,determinant,suffix};
 }
+export function splitDispatchCode(value){
+  const mpds=splitMpdsCode(value);
+  if(mpds)return {...mpds,family:'MPDS'};
+  if(typeof value!=='string'||value.length>16||/[\x00-\x1f\x7f\uFFFD]/.test(value))return null;
+  const code=value.trim().toUpperCase();
+  if(!/^(?:RESP[1-9]|RESPA[A-Z]{0,4}|ECP[1-9]|HCP0[1-9])$/.test(code))return null;
+  return {code,family:code.match(/^(RESPA|RESP|ECP|HCP)/)[0]};
+}
+const CODE='(?:\\d{1,2}[A-EO]\\d{2}[A-Z]{0,4}|RESP[1-9]|RESPA[A-Z]{0,4}|ECP[1-9]|HCP0[1-9])';
 const HEADER=/^([A-Z][A-Z0-9-]{1,14}) +(PURPLE|RED|ORANGE|GREEN|YELLOW|BLUE|GREY|GRAY|WHITE)(?: *([0-9]{1,2}))? +(\d{1,2}[A-EO]\d{2}[A-Z]{0,4})(?= |$)/i;
-const EXTRA_CODE=/\b\d{1,2}[A-EO]\d{2}[A-Z]{0,4}\b/i;
-export function detectMpds(msg){
-  if(!/^POCSAG(?:512|1200|2400)?$/i.test(String(msg?.protocol)) || msg?.multipart_status) return null;
+const LOCAL_HEADER=/^([A-Z][A-Z0-9-]{1,14}) +(PURPLE|RED|ORANGE|GREEN|YELLOW|BLUE|GREY|GRAY|WHITE)(?: *([0-9]{1,2}))? *(RESP[1-9]|RESPA[A-Z]{0,4}|ECP[1-9]|HCP0[1-9])(?= |$)/i;
+const EXTRA_CODE=new RegExp('\\b'+CODE+'\\b','i');
+export function detectDispatch(msg){
+  if(!/^POCSAG(?:512|1200|2400)?$/i.test(String(msg?.protocol))||msg?.multipart_status)return null;
   const text=msg?.message;
   if(typeof text!=='string'||text.length>4096||/[\x00-\x1f\x7f\uFFFD]|<[A-Z0-9]{2,5}>|\(\s*Part\s+\d+\s+of\s+\d+\)/i.test(text))return null;
-  // Only the known explicit final address field; never scan the address or
-  // incident narrative to manufacture a code from arbitrary matching text.
   const boundary=/; *Flat *\/ *Unit *:/i.exec(text);
   if(!boundary||boundary.index>512)return null;
-  const header=text.slice(0,boundary.index).trim(),m=HEADER.exec(header);
+  const header=text.slice(0,boundary.index).trim(),m=HEADER.exec(header)||LOCAL_HEADER.exec(header);
   if(!m||!/[0-9]/.test(m[1])||EXTRA_CODE.test(header.slice(m[0].length)))return null;
-  const parts=splitMpdsCode(m[4]);
+  const parts=splitDispatchCode(m[4]);
   if(!parts)return null;
+  // Require a space before MPDS numeric tokens, never absorb priority digits.
+  if(parts.family==='MPDS'&&!header.slice(0,m[0].length-m[4].length).endsWith(' '))return null;
   return {...parts,rawCode:m[4],receivedPriority:m[2].toUpperCase()+(m[3]?' '+m[3]:'')};
 }
+export function detectMpds(msg){
+  const d=detectDispatch(msg);
+  if(d?.family!=='MPDS')return null;
+  const {family,...parts}=d;return parts;
+}
 export function referenceIndex(reference){
-  return new Map((Array.isArray(reference?.entries)?reference.entries:[]).map(entry=>[entry.code,entry]));
+  const map=new Map((Array.isArray(reference?.entries)?reference.entries:[]).map(entry=>[entry.code,entry]));
+  if(reference?.kind==='community')for(const row of reference.suffixes||[])map.set('suffix:'+row.protocol+':'+row.suffix,row);
+  return map;
+}
+export function lookupDispatch(parts,reference,index){
+  if(!parts)return {entry:null,componentOnly:false};
+  const exact=index?.get(parts.code)||null;
+  if(exact)return {entry:exact,componentOnly:false};
+  // Community tables sometimes list a base code and a separate protocol suffix.
+  // Never construct a new full reference key or present these as an exact match.
+  if(reference?.kind==='community'&&parts.family==='MPDS'&&parts.suffix&&!reference.blockedCodes?.includes(parts.code)){
+    const base=index?.get(parts.protocol+parts.level+parts.determinant);
+    const suffix=index?.get('suffix:'+parts.protocol+':'+parts.suffix);
+    if(base&&suffix)return {entry:{...base,suffix_label:suffix.label},componentOnly:true};
+  }
+  return {entry:null,componentOnly:false};
 }
 export function describeMpds(msg,reference,index){
   if(reference?.enabled!==true)return null;
-  const parts=detectMpds(msg);
+  const parts=detectDispatch(msg);
   if(!parts)return null;
-  // Exact full key, never fall back to the version without a suffix.
-  const entry=index?.get(parts.code)||null;
-  return {...parts,entry,version:reference.version||'',source:reference.source||'',hasReference:!!reference.entries?.length};
+  return {...parts,...lookupDispatch(parts,reference,index),kind:reference.kind||'private',version:reference.version||'',source:reference.source||'',hasReference:!!reference.entries?.length};
+}
+export function dispatchCategory(msg){
+  const d=detectDispatch(msg);
+  return d?(d.family==='MPDS'?'MPDS '+d.protocol:d.family):null;
+}
+// Counts are messages in the loaded feed, not unique incidents or archive totals.
+export function dispatchCategories(messages,reference){
+  const counts=new Map(),labels=new Map();
+  for(const entry of reference?.entries||[]){
+    const p=splitDispatchCode(entry.code);
+    if(!p||!entry.protocol_label)continue;
+    const key=p.family==='MPDS'?'MPDS '+p.protocol:p.family;
+    if(!labels.has(key))labels.set(key,entry.protocol_label);
+    else if(labels.get(key)!==entry.protocol_label)labels.set(key,'');
+  }
+  for(const m of messages){
+    const key=dispatchCategory(m);
+    if(key)counts.set(key,(counts.get(key)||0)+1);
+  }
+  return [...counts].sort(([a],[b])=>a.localeCompare(b)).map(([key,count])=>({key,count,label:labels.get(key)||''}));
 }

@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } fro
 import { Capacitor } from '@capacitor/core';
 import { useAuth }      from './context/AuthContext.jsx';
 import { useSite }      from './context/SiteContext.jsx';
+import { useMpdsReference } from './context/MpdsReferenceContext.jsx';
+import { dispatchCategory, dispatchCategories } from './utils/mpdsDisplay.mjs';
 import { useWebSocket, subscribeWsMessages } from './hooks/useWebSocket.js';
 import { fetchHistory, fetchSearch, fetchStatus, fetchRules, fetchGroups, fetchAliases, fetchSources, adminFetchUpdateStatus } from './utils/api.js';
 import LoginPage     from './components/LoginPage.jsx';
@@ -43,6 +45,8 @@ const PAGE_OPTIONS = [20, 50, 100, 200];
 export default function App() {
   const { user, loading: authLoading, needsSetup, isPublic } = useAuth();
   const { enableTraffic, enableAircraft, enableInterventions, geocodeCountry } = useSite();
+  const {reference:dispatchReference}=useMpdsReference();
+  const dispatchEnabled=dispatchReference?.enabled===true;
   // All three features are hardcoded to Slovenian data sources (DARS/DRSI
   // traffic, Slovenia-bounding-box aircraft, SOS112 interventions) — pointless
   // outside a Slovenian deployment, regardless of the enable toggle. Same gate
@@ -363,10 +367,15 @@ export default function App() {
     setLoadingMoreSearch(false); // a discarded load-more's own finally won't clear this
   }, []);
 
+  const codeCategories=useMemo(()=>dispatchEnabled?dispatchCategories(feedMessages,dispatchReference):[],[feedMessages,dispatchEnabled,dispatchReference]);
+  useEffect(()=>{
+    if(!dispatchEnabled)setFilters(f=>f.dispatch?{...f,dispatch:''}:f);
+  },[dispatchEnabled]);
   const filteredMessages = useMemo(() => feedMessages
     .map(m => resolvedLocations[m.id] ? { ...m, ...resolvedLocations[m.id] } : m)
     .filter(m => {
     if (!matchesProtocol(m, filters.protocol)) return false;
+    if(dispatchEnabled&&filters.dispatch&&dispatchCategory(m)!==filters.dispatch)return false;
     if (filters.capcode && !m.capcode?.includes(filters.capcode)) return false;
     if (filters.alias.length && !filters.alias.includes(m.alias_name || m.alias)) return false;
     if (filters.group.length && !filters.group.includes(m.group_name || m.parent_group_name)) return false;
@@ -376,7 +385,7 @@ export default function App() {
       catch { if (!(m.message || '').toLowerCase().includes(filters.keyword.toLowerCase())) return false; }
     }
     return true;
-  }), [feedMessages, filters, resolvedLocations]);
+  }), [feedMessages, filters, resolvedLocations,dispatchEnabled]);
 
   const effectiveSdrStatus = sdrStatus ?? pollSdrStatus;
   const allDisplay         = filteredMessages;
@@ -428,6 +437,8 @@ export default function App() {
       {view === 'feed' && (
         <FilterBar
           filters={filters}
+          codeCategories={dispatchEnabled?codeCategories:null}
+          communityReference={dispatchReference?.kind==='community'}
           groups={groups}
           aliases={aliases}
           sources={sources}

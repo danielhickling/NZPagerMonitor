@@ -1294,6 +1294,20 @@ router.post('/mpds-reference/import', (req,res)=>{
     res.json({ok:true,revision:r.revision,count:r.entries.length});
   }catch(e){res.status(400).json({error:e.message});}
 });
+router.post('/mpds-reference/community-preview', (req,res)=>{
+  try{
+    const parsed=mpdsReference.parseCommunity(req.body?.text);
+    res.json({count:parsed.entries.length,suffixCount:parsed.suffixes.length,
+      excludedCount:parsed.excluded.length,excluded:parsed.excluded.slice(0,100)});
+  }catch(e){res.status(400).json({error:e.message});}
+});
+router.post('/mpds-reference/community-import', (req,res)=>{
+  try{
+    const {reference:r,excluded}=mpdsReference.importCommunity(req.body);
+    addAuditLog(req.session?.username||'admin','mpds_reference.community_import',`entries=${r.entries.length} suffixes=${r.suffixes.length}`);
+    res.json({ok:true,revision:r.revision,count:r.entries.length,suffixCount:r.suffixes.length,excludedCount:excluded.length});
+  }catch(e){res.status(400).json({error:e.message});}
+});
 router.delete('/mpds-reference', (req,res)=>{
   try{
     if(req.body?.confirm!==true)return res.status(400).json({error:'Confirm removal of the local reference'});

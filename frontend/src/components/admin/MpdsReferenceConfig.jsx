@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { ClipboardList, Download, RefreshCw, Upload, Trash2, Save } from 'lucide-react';
 import { useMpdsReference } from '../../context/MpdsReferenceContext.jsx';
-import { splitMpdsCode } from '../../utils/mpdsDisplay.mjs';
+import { splitDispatchCode, lookupDispatch } from '../../utils/mpdsDisplay.mjs';
 
 const MAX_BYTES=512*1024;
 const hint={fontSize:'.78rem',color:'var(--text-3)',lineHeight:1.6};
@@ -16,7 +16,13 @@ export default function MpdsReferenceConfig(){
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState(null);
   const [code,setCode]=useState('');
-  const parts=splitMpdsCode(code),entry=parts&&index?.get(parts.code);
+  const [kind,setKind]=useState('private');
+  const [community,setCommunity]=useState('');
+  const [communityAuthorized,setCommunityAuthorized]=useState(false);
+  const [communityVersion,setCommunityVersion]=useState('NZ Community Reference — RadioWiki revision 6930 (2026-06-03)');
+  const [communitySource,setCommunitySource]=useState('https://www.radiowiki.org.nz/index.php?title=Ambulance_Chief_Complaint_Codes&oldid=6930');
+  const [preview,setPreview]=useState(null);
+  const parts=splitDispatchCode(code),{entry,componentOnly}=lookupDispatch(parts,reference,index);
   const count=reference?.entries?.length||0;
   function downloadTemplate(){
     const url=URL.createObjectURL(new Blob([template],{type:'text/csv;charset=utf-8'}));
@@ -38,17 +44,30 @@ export default function MpdsReferenceConfig(){
     setBusy(true);setNotice(null);
     try{
       const csv=await file.text();
-      const result=await request('POST','/import',{csv,version,source,authorized:true});
+      const result=await request('POST','/import',{csv,version,source,kind,authorized:true});
       await refresh(true);
       setNotice({ok:true,text:'Imported '+result.count+' entries. Review the reference before enabling display.'});
       setFile(null);if(fileInput.current)fileInput.current.value='';setAuthorized(false);
     }catch(e){setNotice({ok:false,text:e.message});}
     finally{setBusy(false);}
   }
+  async function previewCommunity(){
+    setBusy(true);setNotice(null);setPreview(null);
+    try{setPreview(await request('POST','/community-preview',{text:community}));}
+    catch(e){setNotice({ok:false,text:e.message});}
+    finally{setBusy(false);}
+  }
+  async function importCommunity(){
+    if(!preview?.count||!communityAuthorized)return;
+    if(count&&!window.confirm('Replace the entire existing reference with the unverified community reference?'))return;
+    const ok=await mutate('POST','/community-import',{text:community,version:communityVersion,source:communitySource,authorized:true},
+      'Community reference imported. Review the lookup results, then enable display.');
+    if(ok){setCommunity('');setPreview(null);setCommunityAuthorized(false);}
+  }
   const blocked=busy||loading;
   return <div style={{maxWidth:'680px'}}>
-    <h2 style={{display:'flex',alignItems:'center',gap:'.5rem',fontSize:'1rem'}}><ClipboardList size={16}/> MPDS reference interpretation</h2>
-    <p style={hint}>Optional display-only interpretation for recognised New Zealand POCSAG ambulance message headers. No clinical classifications are bundled. No AI prediction, dispatch priority calculation or external notification changes.</p>
+    <h2 style={{display:'flex',alignItems:'center',gap:'.5rem',fontSize:'1rem'}}><ClipboardList size={16}/> Ambulance code reference</h2>
+    <p style={hint}>Optional display-only interpretation for recognised New Zealand POCSAG ambulance message headers. MPDS and local RESP, RESPA, ECP and HCP codes. No clinical classifications are bundled. No AI prediction, dispatch priority calculation or external notification changes.</p>
     {notice&&<p role="status" style={{...hint,color:notice.ok?'var(--accent-green)':'var(--accent-red)'}}>{notice.text}</p>}
     {error&&<p role="alert" style={{...hint,color:'var(--accent-red)'}}>{error}</p>}
     <div className="pm-card" style={{marginBottom:'1rem'}}>
@@ -56,6 +75,8 @@ export default function MpdsReferenceConfig(){
       {reference?<>
         <p style={{...hint,color:count?'var(--text-2)':'var(--accent-amber)'}}>{count?count.toLocaleString()+' exact codes imported':'No authorised reference imported. Only code components can be displayed.'}</p>
         {count>0&&<dl style={{display:'grid',gridTemplateColumns:'auto 1fr',gap:'.35rem .8rem',fontSize:'.8rem'}}>
+          <dt>Type</dt><dd>{reference.kind==='community'?'NZ Community Reference (unverified)':'Private reference'}</dd>
+          <dt>Suffix components</dt><dd>{reference.suffixes?.length||0}</dd>
           <dt>Version</dt><dd style={{overflowWrap:'anywhere'}}>{reference.version}</dd>
           <dt>Source</dt><dd style={{overflowWrap:'anywhere'}}>{reference.source}</dd>
           <dt>Imported</dt><dd>{new Date(reference.importedAt).toLocaleString()}</dd>
@@ -73,6 +94,11 @@ export default function MpdsReferenceConfig(){
       <p style={hint}>Supply your own permitted, versioned reference, using one exact complete determinant code per row. The template is empty; we do not supply or generate clinical code meanings. Import replaces the previous reference only after the entire file passes validation.</p>
       <button className="pm-btn" onClick={downloadTemplate}><Download size={13}/> Download CSV template</button>
       <div style={{marginTop:'.75rem'}}>
+        <label className="pm-label" htmlFor="mpds-kind">Reference type</label>
+        <select className="pm-input" id="mpds-kind" value={kind} onChange={e=>setKind(e.target.value)} disabled={blocked}>
+          <option value="private">Private edition reference</option>
+          <option value="community">Community reference (unverified)</option>
+        </select>
         <label className="pm-label" htmlFor="mpds-version">Reference version / edition</label>
         <input className="pm-input" id="mpds-version" maxLength={120} value={version} onChange={e=>setVersion(e.target.value)} placeholder="Actual edition or revision" disabled={blocked}/>
         <label className="pm-label" htmlFor="mpds-source" style={{marginTop:'.65rem'}}>Source</label>
@@ -92,15 +118,36 @@ export default function MpdsReferenceConfig(){
       </div>
     </div>
     <div className="pm-card" style={{marginBottom:'1rem'}}>
-      <div className="pm-section-title">Exact code lookup</div>
-      <p style={hint}>Check a code against the installed reference. Suffixes must match exactly; no automatic base-code substitution.</p>
-      <input className="pm-input" aria-label="Determinant code" placeholder="e.g. 17B04G" maxLength={12} value={code} onChange={e=>setCode(e.target.value.toUpperCase())}/>
+      <div className="pm-section-title">NZ Community Reference — import wiki source</div>
+      <p style={hint}>Optional, unofficial reference. Open <a href="https://www.radiowiki.org.nz/index.php?title=Ambulance_Chief_Complaint_Codes&oldid=6930" target="_blank" rel="noreferrer">RadioWiki revision 6930</a>, select View source and copy the source text (including headings and preformatted sections). Paste here only if permitted. Nothing is downloaded or bundled by NZ Pager Monitor. Do not label this source as MPDS v15.0.</p>
+      <label className="pm-label" htmlFor="community-version">Revision</label>
+      <input className="pm-input" id="community-version" value={communityVersion} maxLength={120} disabled={blocked} onChange={e=>setCommunityVersion(e.target.value)}/>
+      <label className="pm-label" htmlFor="community-source">Source</label>
+      <input className="pm-input" id="community-source" value={communitySource} maxLength={240} disabled={blocked} onChange={e=>setCommunitySource(e.target.value)}/>
+      <label className="pm-label" htmlFor="community-text">Copied wiki source (not page HTML)</label>
+      <textarea className="pm-input" id="community-text" rows={7} value={community} disabled={blocked} onChange={e=>{setCommunity(e.target.value);setPreview(null);setCommunityAuthorized(false);}} spellCheck={false}/>
+      <button className="pm-btn" disabled={blocked||!community.trim()||new Blob([community]).size>MAX_BYTES} onClick={previewCommunity}>Preview import</button>
+      {preview&&<div role="status" style={hint}>
+        <p>{preview.count} accepted code entries · {preview.suffixCount} separately listed suffix components · {preview.excludedCount} exclusions (duplicate occurrences or unclear/unsupported rows).</p>
+        {!!preview.excluded.length&&<details><summary>Review exclusions (up to 100)</summary><ul>{preview.excluded.map((e,i)=><li key={i}>Line {e.line}: {e.key||'—'} — {e.reason}</li>)}</ul></details>}
+        <p>Community labels may be incomplete or incorrect. Even independently listed base and suffix descriptions do not establish validity of a full combined code.</p>
+        <label style={{display:'flex',alignItems:'flex-start',gap:'.5rem',margin:'.6rem 0'}}>
+          <input type="checkbox" checked={communityAuthorized} disabled={blocked} onChange={e=>setCommunityAuthorized(e.target.checked)}/> I have permission for private storage and display and understand this reference is unverified.
+        </label>
+        <button className="pm-btn pm-btn-primary" disabled={blocked||!preview.count||!communityAuthorized||!communitySource.trim()||!communityVersion.trim()} onClick={importCommunity}><Upload size={13}/> Import community reference</button>
+      </div>}
+    </div>
+    <div className="pm-card" style={{marginBottom:'1rem'}}>
+      <div className="pm-section-title">Code lookup</div>
+      <p style={hint}>Private references require an exact code. Community references may show independently listed base and suffix descriptions, never as an exact full-code match.</p>
+      <input className="pm-input" aria-label="Determinant code" placeholder="e.g. 17B04G or RESP4" maxLength={12} value={code} onChange={e=>setCode(e.target.value.toUpperCase())}/>
       {code.trim()&&<div role="status" style={{...hint,marginTop:'.6rem'}}>
-        {parts?<><div><strong>{parts.code}</strong> · Protocol {parts.protocol} · Level {parts.level} · Determinant {parts.determinant}{parts.suffix?' · Suffix '+parts.suffix:''}</div>
+        {parts?<><div><strong>{parts.code}</strong> · {parts.family==='MPDS'?'Protocol '+parts.protocol+' · Level '+parts.level+' · Determinant '+parts.determinant+(parts.suffix?' · Suffix '+parts.suffix:''):parts.family}</div>
+          {reference?.kind==='community'&&entry&&<p style={{color:'var(--accent-amber)'}}>Community — unverified. {componentOnly?'Base and suffix listed independently; not an exact combined code.':'Exact listed code.'}</p>}
           {entry?<dl style={{display:'grid',gridTemplateColumns:'auto 1fr',gap:'.25rem .75rem',fontSize:'.8rem'}}>
             {Object.entries({protocol_label:'Protocol',level_label:'Level',determinant_label:'Determinant',suffix_label:'Suffix'}).map(([key,label])=>entry[key]?<div key={key} style={{display:'contents'}}><dt>{label}</dt><dd>{entry[key]}</dd></div>:null)}
           </dl>:<p>{count?'No exact reference entry.':'No authorised reference loaded.'} No meaning inferred.</p>}
-        </>:<p>Not a supported complete determinant-code format.</p>}
+        </>:<p>Not a supported ambulance-code format.</p>}
       </div>}
     </div>
     {count>0&&<div className="pm-card">

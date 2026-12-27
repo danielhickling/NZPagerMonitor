@@ -3,6 +3,12 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-023
+- Add a private NZ Community Reference import workflow: copy source text from a permitted wiki reference, preview accepted entries and exclusions, then import and explicitly enable. Label community descriptions unverified; preserve source and revision. Nothing is fetched from RadioWiki or bundled in the public repository.
+- Exclude duplicate, unclear and unsupported code/qualifier rows. For community data only, independently listed base and protocol-specific suffix descriptions can be shown with an explicit components-only warning; excluded full keys never fall back. Private references still require an exact full code.
+- Recognise RESP, RESPA, ECP and HCP codes in clean NZ ambulance POCSAG headers, including concatenated priority and local code. Add feed-only category filtering and loaded-message counts (not unique incidents), gated on private reference display.
+- Existing private references are compatible; no database schema, SDR, AI, LINZ, notification or raw message changes. Expanded regression coverage with fictional reference data.
+
 ## 20261227-022
 - Add an opt-in, NZ platform-admin-only MPDS reference page. Recognise the literal protocol, level, determinant and suffix components of known NZ ambulance POCSAG headers; preserve the priority exactly as received and do not infer clinical urgency.
 - Add a private versioned CSV importer and blank template, source/edition and permission confirmation, exact code lookup, validation of the entire file (including duplicate normalized codes), atomic replacement, and removal. Ship an empty reference with display disabled. Replacement disables display until explicitly re-enabled.

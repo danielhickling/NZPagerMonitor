@@ -36,6 +36,22 @@ def road_key(value):
         parts[-1] = TYPES.get(parts[-1], parts[-1])
     return ' '.join(parts)
 
+def address_road_keys(value):
+    """Equivalent spellings for numbered-address lookup, without rebuilding
+    older LINZ indexes. A road-type abbreviation before the literal CENTRAL
+    qualifier is equivalent to the full type; the qualifier itself is never
+    removed, inferred or substituted with a different direction.
+    """
+    key = road_key(value)
+    parts = key.split()
+    keys = {key}
+    if len(parts) >= 3 and parts[-1] == 'CENTRAL':
+        full_type = TYPES.get(parts[-2], parts[-2])
+        if full_type in TYPES.values():
+            spellings = {full_type} | {short for short, full in TYPES.items() if full == full_type}
+            keys.update(' '.join(parts[:-2] + [spelling, 'CENTRAL']) for spelling in spellings)
+    return keys
+
 def number_key(value):
     return norm(value).lstrip('/')
 
@@ -116,7 +132,8 @@ def lookup(db, address):
     # Each possible road/locality boundary is tested. No fuzzy/nearest match.
     splits={}
     for i in range(2,len(words)):
-        splits.setdefault(road_key(' '.join(words[1:i])),set()).add(' '.join(words[i:]))
+        for key in address_road_keys(' '.join(words[1:i])):
+            splits.setdefault(key,set()).add(' '.join(words[i:]))
     keys=list(splits)
     uri=Path(db).resolve().as_uri()+'?mode=ro'
     matches={}

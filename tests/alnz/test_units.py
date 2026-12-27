@@ -11,6 +11,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2] / 'backend'
 sys.path.insert(0, str(ROOT / 'data/linz'))
 from nz_linz import lookup, lookup_pocsag_unit
+from nz_fenz_geocode import resolve
 
 class UnitLookup(unittest.TestCase):
     def setUp(self):
@@ -66,6 +67,41 @@ class UnitLookup(unittest.TestCase):
           ('25/1228-1230 ALPHA RD EXAMPLE SUBURB','unsupported_format'),
           ('1228 ALPHA RD EXAMPLE SUBURB','unsupported_format')]:
             self.assertEqual(lookup_pocsag_unit(self.db,address)['status'],status,address)
+    def test_central_road_qualifier_exact_and_parent(self):
+        with sqlite3.connect(self.db) as c:
+            c.executemany('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',[
+                (20,'29','SAMPLE STREET CENTRAL','29 Sample Street Central, Example Suburb','',
+                 'Example Suburb','Example City','Example District',-40,174),
+                (21,'31/29','SAMPLE STREET CENTRAL','31/29 Sample Street Central, Example Suburb','31',
+                 'Example Suburb','Example City','Example District',-40,174.001),
+                (22,'29','SAMPLE STREET WEST','29 Sample Street West, Example Suburb','',
+                 'Example Suburb','Example City','Example District',-40,174.002),
+                (23,'8','OTHER ST CENTRAL','8 Other St Central, Example Suburb','',
+                 'Example Suburb','Example City','Example District',-40,174.003),
+            ])
+        address='31/29 SAMPLE ST CENTRAL EXAMPLE SUBURB EXAMPLE CITY'
+        exact=lookup_pocsag_unit(self.db,address)
+        self.assertEqual(exact['address_id'],21)
+        self.assertNotIn('provider',exact)
+        context={'addresses':[address],'roads':[],'xy':None}
+        self.assertEqual(resolve(self.db,context)['provider'],'linz')
+        parent=lookup_pocsag_unit(self.db,address.replace('31/29','32/29'))
+        self.assertEqual(parent['address_id'],20)
+        self.assertEqual(parent['provider'],'linz_unit_reference')
+        self.assertTrue(resolve(self.db,{**context,'addresses':[address.replace('31/29','32/29')]})['approximate'])
+        self.assertEqual(lookup(self.db,'29 SAMPLE ST WEST EXAMPLE SUBURB')['address_id'],22)
+        self.assertEqual(lookup(self.db,'29 SAMPLE ST EXAMPLE SUBURB')['status'],'not_found')
+        self.assertEqual(lookup(self.db,address.replace('EXAMPLE SUBURB EXAMPLE CITY','WRONG CITY'))['status'],'not_found')
+        self.assertEqual(lookup(self.db,'8 OTHER STREET CENTRAL EXAMPLE SUBURB')['address_id'],23)
+        # A legacy abbreviated key and full key matching separate records must
+        # stay ambiguous, not silently prefer one spelling.
+        with sqlite3.connect(self.db) as c:
+            c.execute('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',
+                (24,'31/29','SAMPLE ST CENTRAL','31/29 Sample St Central, Example Suburb','31',
+                 'Example Suburb','Example City','Example District',-40,174.004))
+        self.assertEqual(lookup_pocsag_unit(self.db,address)['status'],'ambiguous')
+        self.assertIsNone(resolve(self.db,context))
+
     def test_node_to_python(self):
         utils=self.root/'src/utils'
         utils.mkdir(parents=True)

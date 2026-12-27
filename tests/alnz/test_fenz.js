@@ -175,3 +175,13 @@ test('FENZ dispatch without appliance prefix requires a clean event and single i
  const junction=f.parseFenz(message.replace('EXAMPLE HALL 42 ALPHA-BETA RD ',''));
  assert.deepEqual(junction.intersection,{roads:['FIRST RD','SECOND RD'],locality:'EXAMPLE SUBURB EXAMPLE DISTRICT'});
 });
+
+test('FENZ compound unit before a Central-qualified road preserves all address tokens',()=>{
+ const message='(EXAM123) STRU 31\\29 SAMPLE ST CENTRAL EXAMPLE SUBURB EXAMPLE CITY. (XStr FIRST ST/) .TEST. #F1234567';
+ const c=f.parseFenz(message);
+ assert.deepEqual(c.addresses,['31/29 SAMPLE ST CENTRAL EXAMPLE SUBURB EXAMPLE CITY']);
+ assert.deepEqual(c.crosses,['FIRST ST']);
+ assert.equal(c.intersection,undefined);
+ const loc=p.parseLocation(message,'nz',null,'FLEX');
+ assert.equal(loc.candidates[0],'31/29 SAMPLE ST CENTRAL EXAMPLE SUBURB EXAMPLE CITY, New Zealand');
+});

@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--030-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--031-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261227-030** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261227-031** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,14 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 031: callsign-prefixed GPS fixes
+
+Recognise clean NZ POCSAG and FLEX reports containing a single callsign
+followed by a complete degrees/decimal-minutes coordinate pair. Convert
+the explicit reported coordinates directly, retaining the existing
+NZ bounds checks and rejecting malformed coordinate reports.
+See [Build 031](docs/alnz/UPGRADE_031.md).
 
 ## Build 030: Central-qualified NZ street names
 

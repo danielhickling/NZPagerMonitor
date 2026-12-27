@@ -3,6 +3,11 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-031
+- Recognise clean, complete NZ degrees/decimal-minutes GPS reports with an optional single syntactically recognisable callsign prefix. Convert the received coordinates directly without LINZ or AI.
+- Retain standalone GPS and NZ coordinate bounds validation. Reject invalid minutes, unsupported callsign prefixes, incomplete or trailing-text coordinate reports instead of using those as street addresses.
+- Add synthetic regression tests for both protocols, prefixed and standalone GPS, malformed reports and non-NZ scope. No database, receiver, notification or AI configuration changes.
+
 ## 20261227-030
 - Recognise equivalent road-type abbreviations before the literal CENTRAL qualifier in NZ numbered address lookups, including compound FENZ and POCSAG units. Preserve the full road name, supplied number/unit and locality.
 - Search canonical and older abbreviated LINZ keys together, never choose one when multiple records match. Retain existing exact unit and approximate parent-property handling; no road intersection or road-only lookup changes.

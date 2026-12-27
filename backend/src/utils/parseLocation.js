@@ -600,17 +600,23 @@ function parseLocation(text, countryCode = 'si', homeHint = null, protocol = nul
   const nz = String(countryCode).toLowerCase() === 'nz';
   const pocsag = /^POCSAG(?:512|1200|2400)?$/i.test(String(protocol || ''));
   if (nz && (pocsag || String(protocol || '').toUpperCase() === 'FLEX')) {
-    // Standalone GPS fixes in degrees and decimal minutes. Reject malformed
-    // or out-of-region pairs rather than interpreting the minutes as degrees.
-    const gps = /^\s*(\d{1,2})[°\s]+(\d{1,2}(?:\.\d+))\s*['′]\s*([NS])\s*[, ]+\s*(\d{1,3})[°\s]+(\d{1,2}(?:\.\d+))\s*['′]\s*([EW])\s*$/i.exec(text);
+    // Standalone GPS fixes in degrees and decimal minutes may optionally
+    // carry a single syntactically recognisable callsign. The coordinates
+    // themselves must be complete, with no trailing incident narrative.
+    // Keep malformed coordinate-shaped reports out of address extraction.
+    const prefix = /^\s*([A-Z][A-Z0-9-]{1,15}) +(?=\d{1,2}[°\s]+\d+(?:\.\d+)?\s*['′]\s*[NS])/i.exec(text);
+    const coordinateText = prefix ? text.slice(prefix[0].length) : text;
+    const gps = /^\s*(\d{1,2})[°\s]+(\d{1,2}(?:\.\d+))\s*['′]\s*([NS])\s*[, ]+\s*(\d{1,3})[°\s]+(\d{1,2}(?:\.\d+))\s*['′]\s*([EW])\s*$/i.exec(coordinateText);
     if (gps) {
       const lat = (Number(gps[1])+Number(gps[2])/60)*(gps[3].toUpperCase()==='S'?-1:1);
       const lng = (Number(gps[4])+Number(gps[5])/60)*(gps[6].toUpperCase()==='W'?-1:1);
-      if (Number(gps[2])<60 && Number(gps[5])<60 && lat>=-48 && lat<=-33 &&
+      const validPrefix = !prefix || (/\d/.test(prefix[1]) || /^[A-Z]{2,12}FRU$/i.test(prefix[1])) &&
+        !/[\x00-\x1f\x7f\uFFFD]/.test(text);
+      if (validPrefix && Number(gps[2])<60 && Number(gps[5])<60 && lat>=-48 && lat<=-33 &&
           ((lng>=165 && lng<=180)||(lng>=-180 && lng<=-175))) return {lat,lng};
       return {lat:null,lng:null,candidates:[]};
     }
-    if (/^\s*\d{1,2}[°\s]+\d+(?:\.\d+)?\s*['′]\s*[NS]/i.test(text))
+    if (/^\s*\d{1,2}[°\s]+\d+(?:\.\d+)?\s*['′]\s*[NS]/i.test(coordinateText))
       return {lat:null,lng:null,candidates:[]};
     if (pocsag) {
       // Status reports contain time and job numbers, not street addresses.

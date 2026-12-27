@@ -24,6 +24,21 @@ test('standalone degree and decimal-minute coordinates, NZ only, strict bounds',
   }
   assert.notEqual(location.parseLocation("39 1.500'S 176 2.100'E",'au',null,'POCSAG1200').lat,-39.025);
 });
+test('NZ callsign-prefixed degree/decimal-minute coordinate fixes are explicit and bounded',()=>{
+  const valid="a1demo 41 02.250'S 173 01.500'E";
+  for(const protocol of ['POCSAG512','POCSAG1200','POCSAG2400','FLEX']){
+    const r=location.parseLocation(valid,'nz',null,protocol);
+    assert.ok(Math.abs(r.lat-(-41.0375))<1e-8);
+    assert.ok(Math.abs(r.lng-173.025)<1e-8);
+    assert.deepEqual(location.parseLocation(valid.replace('a1demo','EXAMFRU'),'nz',null,protocol),r);
+    for(const bad of [valid.replace('a1demo','NOTE'),valid.replace('02.250','62.250'),
+      valid.replace('01.500','61.500'),valid.replace("'S","'N"),valid.replace('173','123'),
+      valid+' (Part 1 of 2)',valid+' extra',valid+'\u0001',valid.replace("173 01.500'E",'')]){
+      assert.deepEqual(location.parseLocation(bad,'nz',null,protocol),{lat:null,lng:null,candidates:[]},bad);
+    }
+  }
+  assert.notEqual(location.parseLocation(valid,'au',null,'POCSAG1200').lat,-41.0375);
+});
 test('address stops before known response form fields, raw text unchanged',()=>{
   const message='EXAM1 ORANGE 1 RESPAW SAMPLE ; Flat/Unit: /130 SAMPLE RD TESTVILLE Response #:0000Name: To: / @Pick Up: Appt:';
   const parsed=location.parseLocation(message,'nz',null,'POCSAG1200');

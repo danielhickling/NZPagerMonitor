@@ -3,6 +3,12 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-022
+- Add an opt-in, NZ platform-admin-only MPDS reference page. Recognise the literal protocol, level, determinant and suffix components of known NZ ambulance POCSAG headers; preserve the priority exactly as received and do not infer clinical urgency.
+- Add a private versioned CSV importer and blank template, source/edition and permission confirmation, exact code lookup, validation of the entire file (including duplicate normalized codes), atomic replacement, and removal. Ship an empty reference with display disabled. Replacement disables display until explicitly re-enabled.
+- Show the original code and reference descriptions (when an exact full, suffix-inclusive entry is available) beside unchanged message text in feed, search and archive rows. No base-code substitution, generated clinical meanings or externally distributed reference data. Display is restricted to the authenticated platform administrator; no reference in public feed, notification, CSV message export, map or AI payloads.
+- Add regression tests for false positives, corrupt/malformed headers, exact code matching, imports and privacy gates. No changes to SDR reception, LINZ, Ollama, message storage schema or notification rules.
+
 ## 20261227-021
 - Accept normal commas between alphabetic address words from the local AI model, normalizing them to spaces before evidence comparison and offline LINZ lookup. Keep numeric punctuation, changed house/unit numbers, added/changed locality, injected content and ambiguous or absent LINZ results rejected.
 - Align the local model prompt with the successful Raspberry Pi diagnostic, using plain address data and a separate fictional example. Add regression coverage for the observed Ollama JSON response, the synthetic test, and the unique-match requirement on live messages.

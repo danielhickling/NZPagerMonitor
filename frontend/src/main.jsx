@@ -5,6 +5,7 @@ import App from './App.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { AuthProvider }  from './context/AuthContext.jsx';
 import { SiteProvider }  from './context/SiteContext.jsx';
+import { MpdsReferenceProvider } from './context/MpdsReferenceContext.jsx';
 import './i18n.js';
 import './index.css';
 
@@ -52,7 +53,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <ThemeProvider>
       <AuthProvider>
         <SiteProvider>
-          <App />
+          <MpdsReferenceProvider>
+            <App />
+          </MpdsReferenceProvider>
         </SiteProvider>
       </AuthProvider>
     </ThemeProvider>

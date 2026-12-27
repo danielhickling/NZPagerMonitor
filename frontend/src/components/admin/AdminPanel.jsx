@@ -34,6 +34,7 @@ import EmailConfig      from './EmailConfig.jsx';
 import UserNotifPrefs  from './UserNotifPrefs.jsx';
 import ArchiveConfig   from './ArchiveConfig.jsx';
 import AiGeocodeConfig from './AiGeocodeConfig.jsx';
+import MpdsReferenceConfig from './MpdsReferenceConfig.jsx';
 import AircraftConfig  from './AircraftConfig.jsx';
 import NapTrafficConfig from './NapTrafficConfig.jsx';
 import UpdatePanel    from './UpdatePanel.jsx';
@@ -92,6 +93,7 @@ const TABS = [
   { id:'site',        label:'Site Settings',  icon:<Settings2 size={14}/>,  platformOnly: true },
   { id:'optionalfeatures', label:'Optional Features', icon:<SlidersHorizontal size={14}/>, platformOnly: true, country: 'si' },
   { id:'aigeocode',   label:'AI Geocode',     icon:<Brain size={14}/>,      platformOnly: true },
+  { id:'mpdsreference', label:'MPDS Reference', icon:<ClipboardList size={14}/>, platformOnly: true, country:'nz' },
   { id:'aircraft',    label:'Aircraft Tracking', icon:<Plane size={14}/>,  platformOnly: true, feature: 'enableAircraft', country: 'si' },
   { id:'traffic',     label:'Traffic Data (NAP)', icon:<Camera size={14}/>, platformOnly: true, feature: 'enableTraffic', country: 'si' },
   { id:'users',       label:'Users',          icon:<Users size={14}/> },
@@ -111,6 +113,7 @@ function TabContent({ tab, sdrStatus, serverStatus, onRulesChange, onGroupsChang
     case 'update':      return <UpdatePanel />;
     case 'db':          return <DbTools />;
     case 'aigeocode':   return <AiGeocodeConfig />;
+    case 'mpdsreference': return <MpdsReferenceConfig />;
     case 'aircraft':    return <AircraftConfig />;
     case 'traffic':     return <NapTrafficConfig />;
     case 'stats':       return <StatsDashboard />;

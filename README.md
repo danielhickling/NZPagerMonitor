@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--021-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--022-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261227-021** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261227-022** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,24 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 022: private, versioned MPDS reference
+
+Open **Settings → Site → MPDS Reference** (NZ platform administrators).
+Optionally recognise the determinant-code components in known NZ ambulance
+POCSAG headers in the feed, search results and archive. Import an authorised
+CSV with exact full codes, version and source to display supplied descriptions
+beside the unchanged original messages. Unrecognised or unmatched codes and
+suffixes are never guessed. The reference is initially empty, display is
+disabled by default, and no clinical code table is bundled.
+
+The reference lives in the private local settings database and is available
+only to the signed-in platform administrator. It is not sent to notification
+services, public feeds, remote receivers or AI. This is a display aid, not
+clinical advice, dispatch prioritisation or a diagnosis. Existing receiver,
+LINZ and local AI settings are unchanged.
+
+See the [MPDS setup and CSV format guide](docs/alnz/UPGRADE_022.md).
 
 ## Build 021: local AI address punctuation compatibility
 

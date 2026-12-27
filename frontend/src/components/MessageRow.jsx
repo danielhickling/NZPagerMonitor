@@ -5,6 +5,9 @@ import { approximateLocationLabel } from '../utils/alnzDisplay.mjs';
 import MessageNotes from './MessageNotes.jsx';
 import { useSite } from '../context/SiteContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useMpdsReference } from '../context/MpdsReferenceContext.jsx';
+import { describeMpds } from '../utils/mpdsDisplay.mjs';
+import { MpdsSummary, MpdsMessageDetails } from './MpdsMessageDetails.jsx';
 
 const BASE = import.meta.env.VITE_BACKEND_URL || '';
 
@@ -71,6 +74,8 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
   const [geoError, setGeoError] = useState(null);
   const { showMapButton = true, locale, hour12 } = useSite();
   const { user, token } = useAuth();
+  const {reference:mpdsReference,index:mpdsIndex}=useMpdsReference();
+  const mpds=describeMpds(msg,mpdsReference,mpdsIndex);
   // Only show map button if message has confirmed stored coordinates in DB
   const hasLocation  = !!(msg.lat && msg.lng);
   const isKeyAlert   = !!(window.__pm_alerts?.has(msg.id));
@@ -190,6 +195,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
                   {t('messageRow.toneOnly')}
                 </span>
             }
+            <MpdsSummary detail={mpds}/>
           </div>
           {showMapButton && hasLocation && (
             <span onClick={e => { e.stopPropagation(); onMapClick?.(msg); }}
@@ -290,6 +296,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
               ? <HighlightedMsg text={msg.message} rules={highlightRules} />
               : t('messageRow.toneOnly')
             }
+            <MpdsSummary detail={mpds}/>
           </div>
         </div>
 
@@ -318,6 +325,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
                     : `${msg.lat.toFixed(5)}, ${msg.lng.toFixed(5)}`} />
               )}
             </div>
+            <MpdsMessageDetails detail={mpds}/>
             {msg.message && (
               <div style={{ fontFamily:'monospace', fontSize:'0.82rem', color:'var(--text-1)',
                 background:'var(--bg-3)', padding:'0.6rem 0.85rem', borderRadius:'0.4rem',

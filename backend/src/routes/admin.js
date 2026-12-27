@@ -1266,6 +1266,43 @@ router.post('/ai-geocode/test', platformOnly, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ── Private MPDS reference (platform admin only; never included in feed payloads) ──
+const mpdsReference = require('../services/mpdsReference');
+router.use('/mpds-reference', platformOnly, (req,res,next)=>{
+  res.setHeader('Cache-Control','no-store, private');
+  if(!isNZGeocode())return res.status(409).json({error:'Set geocoding country to New Zealand first'});
+  next();
+});
+router.get('/mpds-reference', (req,res)=>{
+  try{
+    const reference=mpdsReference.get();
+    if(req.query.revision===reference.revision)return res.json({notModified:true});
+    res.json(reference);
+  }catch(_){res.status(500).json({error:'Could not read MPDS reference'});}
+});
+router.put('/mpds-reference', (req,res)=>{
+  try{
+    const r=mpdsReference.setEnabled(req.body?.enabled);
+    addAuditLog(req.session?.username||'admin','mpds_reference.enabled',String(r.enabled));
+    res.json({ok:true,revision:r.revision});
+  }catch(e){res.status(400).json({error:e.message});}
+});
+router.post('/mpds-reference/import', (req,res)=>{
+  try{
+    const r=mpdsReference.importReference(req.body);
+    addAuditLog(req.session?.username||'admin','mpds_reference.import',`entries=${r.entries.length}`);
+    res.json({ok:true,revision:r.revision,count:r.entries.length});
+  }catch(e){res.status(400).json({error:e.message});}
+});
+router.delete('/mpds-reference', (req,res)=>{
+  try{
+    if(req.body?.confirm!==true)return res.status(400).json({error:'Confirm removal of the local reference'});
+    const r=mpdsReference.removeReference();
+    addAuditLog(req.session?.username||'admin','mpds_reference.remove',null);
+    res.json({ok:true,revision:r.revision});
+  }catch(_){res.status(500).json({error:'Could not remove MPDS reference'});}
+});
+
 // ── System Update (instance-wide) ──────────────────────────────────────────────
 const ROOT_DIR      = path.join(__dirname, '../../..');
 const nzUpdate = require('../services/nzUpdate');

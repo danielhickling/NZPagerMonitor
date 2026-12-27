@@ -17,8 +17,8 @@ export function JobTimelineDetails({timeline:t}){
       {jobMilestones(t).map(([label,time,duration])=><div key={label} style={{display:'contents'}}><dt style={{color:'var(--text-3)'}}>{label}</dt><dd style={{margin:0}}><code>{time}</code>{duration!=null?' · '+formatJobDuration(duration)+' since previous milestone':''}</dd></div>)}
       {d&&t.dispatch&&<><dt>Dispatch to arrival</dt><dd style={{margin:0}}><strong>{formatJobDuration(d.dispatchToLocated)}</strong></dd>
         <dt>Dispatch to destination</dt><dd style={{margin:0}}>{formatJobDuration(d.dispatchToDestination)}</dd></>}
-      {d&&<><dt>{t.received?'Received to destination':'Total recorded elapsed'}</dt><dd style={{margin:0}}><strong>{formatJobDuration(t.received?d.receiptToDestination:d.total)}</strong></dd></>}
+      {d&&(!t.dispatch||t.received)&&<><dt>{t.received?'Received to destination':'Total recorded elapsed'}</dt><dd style={{margin:0}}><strong>{formatJobDuration(t.received?d.receiptToDestination:d.total)}</strong></dd></>}
     </dl>
-    <p style={{...hint,margin:'.45rem 0 0'}}>{d?(t.rollover?'Midnight rollover inferred. ':''):'Time order is ambiguous; durations withheld. '}{!t.dispatch?'Dispatch time is not included; response-to-located is not dispatch-to-arrival. ':''}Times are as reported, not independently verified.</p>
+    <p style={{...hint,margin:'.45rem 0 0'}}>{d?(t.rollover?'Midnight rollover inferred. ':''):'Time order is ambiguous; durations withheld. '}{!t.dispatch?'Dispatch time is not included; response-to-located is not dispatch-to-arrival. ':!t.received?'Receipt time is not included. ':''}Times are as reported, not independently verified.</p>
   </section>;
 }

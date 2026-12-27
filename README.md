@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--027-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--028-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261227-027** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261227-028** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,15 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 028: additional FENZ dispatch and ambulance status formats
+
+Recognise clean NZ FLEX FENZ dispatches beginning with an incident type
+instead of an appliance list, when a complete incident reference is present.
+Extract the reported numbered address for offline LINZ lookup. Ambulance
+Ref timelines can now omit the Unit prefix and/or receipt time, preserving
+actual timestamps and showing dispatch-based intervals. See
+[Build 028](docs/alnz/UPGRADE_028.md).
 
 ## Build 027: abbreviated ambulance job timelines
 

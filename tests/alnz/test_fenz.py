@@ -35,6 +35,19 @@ class TestFenz(unittest.TestCase):
             context['addresses']=['42 EXAMPLE RD EXAMPLE SUBURB EXAMPLE CITY']
             self.assertIsNone(resolve(db,context))
 
+    def test_hyphenated_exact_address_and_district(self):
+        with tempfile.TemporaryDirectory() as td:
+            db=pathlib.Path(td)/'fixture.db'
+            with sqlite3.connect(db) as con:
+                con.executescript('CREATE TABLE addresses(address_id INTEGER PRIMARY KEY,number_key TEXT,road_key TEXT,full_address TEXT,unit TEXT,suburb TEXT,city TEXT,district TEXT,latitude REAL,longitude REAL); CREATE INDEX ix_address ON addresses(number_key,road_key);')
+                con.execute('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',(1,'42','ALPHA-BETA ROAD','42 Alpha-Beta Road, Testville','','Testville','Testville','Example District',-36.5,174.5))
+            ctx={'addresses':['42 ALPHA-BETA RD TESTVILLE EXAMPLE DISTRICT'],'roads':[],'xy':None}
+            self.assertEqual(resolve(db,ctx)['provider'],'linz')
+            self.assertIsNone(resolve(db,{**ctx,'addresses':['43 ALPHA-BETA RD TESTVILLE EXAMPLE DISTRICT']}))
+            with sqlite3.connect(db) as con:
+                con.execute('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',(2,'42','ALPHA-BETA ROAD','42 Alpha-Beta Road, Testville','','Testville','Testville','Example District',-36.6,174.6))
+            self.assertIsNone(resolve(db,ctx))
+
     def test_building_unit_parent_precision(self):
         with tempfile.TemporaryDirectory() as td:
             db=pathlib.Path(td)/'fixture.db'

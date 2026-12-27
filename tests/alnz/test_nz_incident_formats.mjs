@@ -110,6 +110,33 @@ test('abbreviated Ref validation and midnight handling',()=>{
   assert.equal(parseJobTimeline({...pocsag(refText),multipart_status:'inferred'}),null);
   assert.equal(parseJobTimeline(flex(refText)),null);
 });
+test('bare ambulance Ref callsign and omitted receipt, without fabricating a time',()=>{
+  const bare=refText.replace('Unit:','').replace("Rec'd:10:00",'').replace('Resp:10:05','Resp:10:06');
+  const t=parseJobTimeline(pocsag(bare));
+  assert.equal(t.unit,'EXAM2');
+  assert.equal(t.received,undefined);
+  assert.equal(t.dispatch,'10:05');
+  assert.deepEqual(t.intervals,{toLocated:7,onScene:22,transport:10,total:39,
+    dispatchToResponse:1,dispatchToLocated:8,dispatchToDestination:40});
+  assert.deepEqual(jobMilestones(t),[
+    ['Dispatched','10:05',null],['Responded','10:06',1],['Located (arrival)','10:13',7],
+    ['Departed (transport)','10:35',22],['Destination','10:45',10]
+  ]);
+  assert.deepEqual(location.parseLocation(bare,'nz',null,'POCSAG1200'),{lat:null,lng:null,candidates:[]});
+  assert.equal(parseJobTimeline(pocsag('Unit:'+bare)).received,undefined);
+  assert.equal(parseJobTimeline(pocsag(refText.replace('Unit:',''))).received,'10:00');
+  assert.equal(parseJobTimeline(pocsag(bare.replace('EXAM2','EXAMFRU'))).unit,'EXAMFRU');
+  const midnight=parseJobTimeline(pocsag(bare.replace('10:05','23:55').replace('10:06','23:56')
+    .replace('10:13','00:03').replace('10:35','00:25').replace('10:45','00:35')));
+  assert.equal(midnight.rollover,true);
+  assert.deepEqual(midnight.intervals,t.intervals);
+  assert.equal(parseJobTimeline(pocsag(bare.replace('Loc:10:13','Loc:09:13'))).intervals,null);
+  for(const bad of [bare.replace('EXAM2','NOTICE'),bare.replace('EXAM2','1234'),
+    bare.replace('Disp:10:05',''),bare.replace('Resp:10:06',''),bare.replace('Loc:10:13','Loc:25:10'),
+    bare.replace('Ref:',''),bare+' (Part 1 of 2)',bare+'\u0001'])assert.equal(parseJobTimeline(pocsag(bad)),null,bad);
+  assert.equal(parseJobTimeline(flex(bare)),null);
+  assert.equal(parseJobTimeline({...pocsag(bare),multipart_status:'partial'}),null);
+});
 test('FENZ literal event number exact matching and FTS query, no alias or prefix false positives',()=>{
   assert.equal(event.normalizeFenzEvent(' #f1234567 '),'F1234567');
   const rows=[flex('SAMPLE #F1234567'),flex('SAMPLE #f1234567. Other'),flex('SAMPLE #F12345670'),flex('SAMPLE #F1234567A'),flex('F1234567'),pocsag('SAMPLE #F1234567'),flex('Other'),flex('SAMPLE #F1234567; #F7654321')];

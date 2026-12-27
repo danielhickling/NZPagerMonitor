@@ -3,6 +3,11 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-028
+- Recognise clean NZ FLEX FENZ incident-type-first dispatch formats with one complete FENZ incident ID, without a parenthesised appliance prefix. Apply existing numbered-address and locality/cross-street rules; continue to require a unique offline LINZ match and do not substitute an intersection for a failed explicit numbered address.
+- Recognise abbreviated NZ POCSAG ambulance Ref job status reports with optional Unit prefix and optional receipt milestone. Show five or six reported milestones and dispatch-based intervals; never fabricate a receipt time. Preserve older formats and existing corruption, incomplete-message and rollover checks.
+- Keep the additional ambulance status form out of NZ address extraction. Regression tests include hyphenated numbered address lookup, ambiguous/unmatched LINZ results, prefixless incident validation and dispatch-only timelines. No database rebuild, schema or receiver changes.
+
 ## 20261227-027
 - Support complete abbreviated NZ POCSAG ambulance Ref status reports: Received, Dispatched, Responded, Located, Departed and Destination. Preserve the reference and literal reported times.
 - Show dispatch-to-arrival, on-scene and transport in the compact summary; expanded rows show each milestone, elapsed intervals, dispatch-to-destination and receipt-to-destination. Keep older four-milestone Job # reports working without inventing dispatch times.

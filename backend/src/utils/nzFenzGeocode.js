@@ -52,8 +52,16 @@ function candidatesFor(segment) {
 function parseFenz(text) {
   const source = String(text || '');
   let rest = source.trim(), header = PREFIX.exec(rest);
+  // Communications-centre dispatches may start directly with the event type.
+  // Require an explicit mapped event and exactly one complete FENZ ID, with
+  // no visible corruption or multipart marker, before accepting this form.
+  const bareEvent = !header && EVENT.exec(rest);
+  const bareHeader = Boolean(bareEvent && !NO_MAP.has(bareEvent[1].toUpperCase()) &&
+    (source.match(/#F\d{7}(?![A-Z0-9])/gi) || []).length === 1 &&
+    !CTRL.test(source) && !/<[A-Z]{2,5}>/i.test(source) &&
+    !/\(\s*Part\s+\d+\s+of\s+\d+\)/i.test(source));
   if (header) rest = rest.slice(header[0].length);
-  else {
+  else if (!bareHeader) {
     const n = /^.{0,120}?\bNOTIFICATION\s*:\s*/i.exec(rest);
     if (!n || (!FENZ_ID.test(source) && !/^(?:ON CALL|CFO|VSO|DOC NATIONAL)\b/i.test(rest))) {
       // Explicit FENZ multipart continuations do not include safe independent address context.
@@ -99,7 +107,7 @@ function parseFenz(text) {
   const namedRoad = r => r.length <= 120 &&
     /^[\p{L}\p{N}][\p{L}\p{M}\p{N}'’ .-]*\s(?:RD|ROAD|ST|STREET|AV|AVE|AVENUE|DR|DRIVE|LA|LN|LANE|PL|PLACE|CR|CRES|CRESCENT|TCE|TER|TERRACE|CT|COURT|WAY|HWY|HIGHWAY|BLVD|BOULEVARD|CL|CLOSE|GR|GROVE|PDE|PARADE|SQ|SQUARE|CIR|CIRCLE|MW|MWY|MTWY|MOTORWAY|EXPRESSWAY|RISE|TRACK|WALK|QUAY|ESPLANADE|MEWS|LOOP|GLD|GLADE|LINE|CIRCUIT|CRT|CRESC|TERR|PKWY|PARKWAY)(?:\s(?:N|S|E|W|NORTH|SOUTH|EAST|WEST))?$/iu.test(r);
   const hasMalformedXY = coords.length > 1 || (coords.length === 0 && /\(\s*x(?=[-\d])/i.test(source));
-  if (header && incident && !hasMalformedXY && !truncated && !NO_MAP.has(type) &&
+  if ((header || bareHeader) && incident && !hasMalformedXY && !truncated && !NO_MAP.has(type) &&
       !CTRL.test(source) && !candidates.addresses.length && !candidates.roads.length &&
       stop >= 0 && /^\(\s*XStr\b/i.test(rest.slice(stop)) &&
       /^[\p{L}][\p{L}\p{M}'’ -]{1,119}$/u.test(locality) &&

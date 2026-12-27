@@ -5,12 +5,15 @@ export function parseJobTimeline(msg){
   const text=msg?.message;
   if(typeof text!=='string'||text.length>512||/[\x00-\x1f\x7f\uFFFD]/.test(text))return null;
   const legacy=/^\s*Unit\s*:\s*([A-Z0-9-]{2,16})\s+Job\s*#\s*([0-9]{1,8}-\d{1,4}-\d{4}\/\d{1,4})\s*Responded\s*:\s*(\d{2}:\d{2})\s*Located\s*:\s*(\d{2}:\d{2})\s*Departed\s*:\s*(\d{2}:\d{2})\s*Destination\s*:\s*(\d{2}:\d{2})\s*$/i.exec(text);
-  // The newer Ref report includes receipt and dispatch, with abbreviated
-  // milestone labels and a full date in the reference identifier.
-  const extended=legacy?null:/^\s*Unit\s*:\s*([A-Z0-9-]{2,16})\s+Ref\s*:\s*([0-9]{1,8}-\d{1,4}-\d{4}\/\d{1,2}\/\d{1,2})\s*Rec['’]d\s*:\s*(\d{2}:\d{2})\s*Disp\s*:\s*(\d{2}:\d{2})\s*Resp\s*:\s*(\d{2}:\d{2})\s*Loc\s*:\s*(\d{2}:\d{2})\s*Dep\s*:\s*(\d{2}:\d{2})\s*Dest\s*:\s*(\d{2}:\d{2})\s*$/i.exec(text);
+  // Ref reports may omit the Unit: prefix and/or the receipt timestamp.
+  // Dispatch through destination must still be complete and in order.
+  const extended=legacy?null:/^\s*(?:Unit\s*:\s*)?([A-Z0-9-]{2,16})\s+Ref\s*:\s*([0-9]{1,8}-\d{1,4}-\d{4}\/\d{1,2}\/\d{1,2})(?:\s*Rec['’]d\s*:\s*(\d{2}:\d{2}))?\s*Disp\s*:\s*(\d{2}:\d{2})\s*Resp\s*:\s*(\d{2}:\d{2})\s*Loc\s*:\s*(\d{2}:\d{2})\s*Dep\s*:\s*(\d{2}:\d{2})\s*Dest\s*:\s*(\d{2}:\d{2})\s*$/i.exec(text);
   const m=legacy||extended;
   if(!m)return null;
-  const times=m.slice(3),minutes=times.map(t=>{
+  if(extended&&!/^\s*Unit\s*:/i.test(text)&&
+    !/^(?:[A-Z][A-Z0-9-]*\d[A-Z0-9-]*|[A-Z]{2,12}FRU)$/i.test(m[1]))return null;
+  const hasReceipt=!!(extended&&m[3]);
+  const times=m.slice(3).filter(t=>t!==undefined),minutes=times.map(t=>{
     const [h,n]=t.split(':').map(Number);return h<24&&n<60?h*60+n:null;
   });
   if(minutes.includes(null))return null;
@@ -24,12 +27,12 @@ export function parseJobTimeline(msg){
   const [toLocated,onScene,transport]=deltas.slice(-3);
   const intervals=valid?{toLocated,onScene,transport,total:toLocated+onScene+transport}:null;
   if(extended&&intervals){
-    const [receiptToDispatch,dispatchToResponse]=deltas;
-    Object.assign(intervals,{receiptToDispatch,dispatchToResponse,
-      dispatchToLocated:dispatchToResponse+toLocated,
-      dispatchToDestination:total-receiptToDispatch,receiptToDestination:total});
+    const dispatchToResponse=deltas[deltas.length-4];
+    Object.assign(intervals,{dispatchToResponse,dispatchToLocated:dispatchToResponse+toLocated,
+      dispatchToDestination:dispatchToResponse+intervals.total});
+    if(hasReceipt)Object.assign(intervals,{receiptToDispatch:deltas[0],receiptToDestination:total});
   }
-  return {unit:m[1],job:m[2],...(extended?{received:times[0],dispatch:times[1]}:{}),
+  return {unit:m[1],job:m[2],...(hasReceipt?{received:m[3]}:{}),...(extended?{dispatch:m[4]}:{}),
     responded,located,departed,destination,rollover:valid&&rollovers===1,intervals};
 }
 // Ordered rows for expanded details. Never invent a receipt or dispatch time
@@ -38,8 +41,9 @@ export function jobMilestones(t){
   if(!t)return [];
   const d=t.intervals;
   return [
-    ...(t.received?[['Received',t.received,null],['Dispatched',t.dispatch,d?.receiptToDispatch]]:[]),
-    ['Responded',t.responded,t.received?d?.dispatchToResponse:null],
+    ...(t.received?[['Received',t.received,null]]:[]),
+    ...(t.dispatch?[['Dispatched',t.dispatch,t.received?d?.receiptToDispatch:null]]:[]),
+    ['Responded',t.responded,t.dispatch?d?.dispatchToResponse:null],
     ['Located (arrival)',t.located,d?.toLocated],
     ['Departed (transport)',t.departed,d?.onScene],
     ['Destination',t.destination,d?.transport],

@@ -152,3 +152,26 @@ test('FENZ Line street names are recognised with or without a house number',()=>
  assert.equal(p.parseLocation(roadOnly,'nz',null,'POCSAG1200').candidates?.alnzFenzContext,undefined);
  assert.equal(p.parseLocation(roadOnly,'nz',null,'FLEX').candidates.alnzFenzContext.allowRoadReference,true);
 });
+
+test('FENZ dispatch without appliance prefix requires a clean event and single incident ID',()=>{
+ const message='FIREALM EXAMPLE HALL 42 ALPHA-BETA RD EXAMPLE SUBURB EXAMPLE DISTRICT. (XStr FIRST RD/SECOND RD) .TEST. #F1234567 EXAMPLECOM';
+ const context=f.parseFenz(message);
+ assert.equal(context.type,'FIREALM');
+ assert.deepEqual(context.addresses,['42 ALPHA-BETA RD EXAMPLE SUBURB EXAMPLE DISTRICT']);
+ assert.equal(context.incident,'#F1234567');
+ assert.equal(context.intersection,undefined);
+ const loc=p.parseLocation(message,'nz',null,'FLEX');
+ assert.deepEqual(loc.candidates,['42 ALPHA-BETA RD EXAMPLE SUBURB EXAMPLE DISTRICT, New Zealand']);
+ assert.deepEqual(loc.candidates.alnzFenzContext,context);
+ for(const [country,protocol] of [['nz','POCSAG1200'],['au','FLEX'],['nz',null]])
+   assert.equal(p.parseLocation(message,country,null,protocol).candidates?.alnzFenzContext,undefined);
+ for(const bad of [message.replace('#F1234567',''),message.replace('#F1234567','#F12345678'),
+    message+' #F7654321',message.replace('FIREALM','FIRETEST'),message.replace('FIREALM','UNRELATED'),
+    message+' <NUL>',message+'\u0001',message+' (Part 1 of 2)']){
+   const ctx=f.parseFenz(bad);
+   assert.ok(!ctx||(!ctx.addresses.length&&!ctx.roads.length&&!ctx.intersection),bad);
+ }
+ // An explicit locality-only incident retains the same two-road validation.
+ const junction=f.parseFenz(message.replace('EXAMPLE HALL 42 ALPHA-BETA RD ',''));
+ assert.deepEqual(junction.intersection,{roads:['FIRST RD','SECOND RD'],locality:'EXAMPLE SUBURB EXAMPLE DISTRICT'});
+});

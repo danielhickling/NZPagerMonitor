@@ -3,6 +3,12 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-026
+- Recognise alphabetic FRU callsigns in clean NZ ambulance POCSAG headers, retaining strict priority/code recognition and existing local reference matching.
+- Automatically highlight literal received priority words and optional priority digits in NZ ambulance rows, with readable colours and existing custom highlighting elsewhere. This is independent of optional reference display.
+- Display a K25 station-cover summary for recognised complete NZ pager messages, preserving the received appliance identifier and destination. Do not infer other K-code meanings.
+- Apply these display-only changes in feed, search and archive. No code-table distribution, data migration, mapping, dependency or receiver changes. Add regression tests.
+
 ## 20261227-025
 - NZ geocoding: parse standalone degrees/decimal-minutes coordinates with minute and NZ-region checks; remove known response-form metadata after a labelled ambulance address. Do not treat unit job-status reports as addresses.
 - FENZ compound addresses following a building number are evaluated first. Exact units take precedence; a uniquely matched parent is an approximate property reference. In POCSAG and FENZ, a single-letter flat with no exact unit or parent can try the matching lettered street number, explicitly approximate. Ambiguity remains unmapped; no LINZ database rebuild.

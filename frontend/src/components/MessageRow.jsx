@@ -9,7 +9,9 @@ import { useMpdsReference } from '../context/MpdsReferenceContext.jsx';
 import { parseJobTimeline } from '../utils/nzJobTimeline.mjs';
 import { JobTimelineSummary, JobTimelineDetails } from './NzJobTimeline.jsx';
 import { fenzEventIds } from '../utils/fenzEvent.mjs';
-import { describeMpds } from '../utils/mpdsDisplay.mjs';
+import { describeMpds, dispatchPrioritySpan } from '../utils/mpdsDisplay.mjs';
+import { highlightMessageSegments } from '../utils/messageHighlight.mjs';
+import { parseStationCover, stationCoverText } from '../utils/nzFenzStatus.mjs';
 import { MpdsSummary, MpdsMessageDetails } from './MpdsMessageDetails.jsx';
 
 const BASE = import.meta.env.VITE_BACKEND_URL || '';
@@ -17,33 +19,25 @@ const BASE = import.meta.env.VITE_BACKEND_URL || '';
 function fmtTime(ts, locale, hour12) { return new Date(ts).toLocaleTimeString(locale, { hour12 }); }
 function fmtDate(ts, locale) { return new Date(ts).toLocaleDateString(locale, { day:'2-digit', month:'2-digit', year:'numeric' }).replace(/\s/g, ''); }
 
-// Split text and highlight matching segments
-function highlightSegments(text, rules) {
-  if (!text || !rules?.length) return null;
-  for (const rule of rules.filter(r => r.enabled && r.pattern)) {
-    try {
-      const escaped = rule.is_regex ? rule.pattern : rule.pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const re      = new RegExp(`((?:${escaped}))`, 'gi');
-      const parts   = text.split(re);
-      if (parts.length <= 1) continue;
-      const hl = { color: rule.color || '#ffb800', bg: rule.bg || (rule.color || '#ffb800') + '35' };
-      return parts.map((p, i) => ({ text:p, hl: i%2===1 ? hl : null }));
-    } catch (_) {}
-  }
-  return null;
-}
-
-function HighlightedMsg({ text, rules, style }) {
-  const segs = highlightSegments(text, rules);
+// Highlight literal received priorities in all row layouts, independently
+// of whether the optional private code reference is enabled.
+function HighlightedMsg({ text, rules, style, priority }) {
+  const segs = highlightMessageSegments(text, rules, priority);
   if (!segs) return <span style={style}>{text}</span>;
   return (
     <span style={style}>
       {segs.map((s, i) => s.hl ? (
-        <mark key={i} style={{ background:s.hl.bg, color:s.hl.color,
+        <mark key={i} title={s.priority?'Priority as received':undefined} style={{ background:s.hl.bg, color:s.hl.color,
           borderRadius:'0.25rem', padding:'0.1rem 0.35rem', fontWeight:700 }}>{s.text}</mark>
       ) : <span key={i}>{s.text}</span>)}
     </span>
   );
+}
+function StationCoverSummary({cover}){
+  if(!cover)return null;
+  return <span style={{display:'block',fontSize:'.72rem',marginTop:'.16rem',color:'var(--text-2)'}}>
+    <strong>K25 · Station cover</strong> — {stationCoverText(cover)}
+  </span>;
 }
 
 // Fixed-width columns keep alignment in desktop feed
@@ -79,6 +73,8 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
   const { user, token } = useAuth();
   const {reference:mpdsReference,index:mpdsIndex}=useMpdsReference();
   const mpds=describeMpds(msg,mpdsReference,mpdsIndex);
+  const priority=geocodeCountry==='nz'?dispatchPrioritySpan(msg):null;
+  const cover=geocodeCountry==='nz'&&!!user&&!user.isGuest?parseStationCover(msg):null;
   const timeline=geocodeCountry==='nz'&&!!user&&!user.isGuest?parseJobTimeline(msg):null;
   const eventIds=geocodeCountry==='nz'?fenzEventIds(msg):[];
   const eventBadges=eventIds.map(event=><Badge key={event} label={event} color="#f87171"
@@ -195,7 +191,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
             maskImage:'linear-gradient(to right, black 82%, transparent 100%)' }}>
             {msg.multipart_status === 'inferred' && <span style={{color:'var(--accent-amber)',fontSize:'0.7rem',marginRight:'0.4rem'}}>Inferred multipart · </span>}
             {msg.message
-              ? <HighlightedMsg text={msg.message} rules={highlightRules}
+              ? <HighlightedMsg text={msg.message} rules={highlightRules} priority={priority}
                   style={{ fontFamily:'monospace', fontSize:'0.875rem', display:'block',
                     whiteSpace:'nowrap', color:'var(--text-msg)' }} />
               : <span style={{ fontFamily:'monospace', fontSize:'0.82rem', color:'var(--text-3)', fontStyle:'italic' }}>
@@ -204,6 +200,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
             }
             <MpdsSummary detail={mpds}/>
             <JobTimelineSummary timeline={timeline}/>
+            <StationCoverSummary cover={cover}/>
             {!!eventIds.length&&<div style={{display:'flex',gap:'.25rem',flexWrap:'wrap'}}>{eventBadges}</div>}
           </div>
           {showMapButton && hasLocation && (
@@ -302,11 +299,12 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
             wordBreak:'break-word', whiteSpace:'normal' }}>
             {msg.multipart_status === 'inferred' && <span style={{color:'var(--accent-amber)',fontSize:'0.7rem',marginRight:'0.4rem'}}>Inferred multipart · </span>}
             {msg.message
-              ? <HighlightedMsg text={msg.message} rules={highlightRules} />
+              ? <HighlightedMsg text={msg.message} rules={highlightRules} priority={priority} />
               : t('messageRow.toneOnly')
             }
             <MpdsSummary detail={mpds}/>
             <JobTimelineSummary timeline={timeline}/>
+            <StationCoverSummary cover={cover}/>
             {!!eventIds.length&&<div style={{display:'flex',gap:'.25rem',flexWrap:'wrap'}}>{eventBadges}</div>}
           </div>
         </div>
@@ -342,7 +340,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
               <div style={{ fontFamily:'monospace', fontSize:'0.82rem', color:'var(--text-1)',
                 background:'var(--bg-3)', padding:'0.6rem 0.85rem', borderRadius:'0.4rem',
                 whiteSpace:'pre-wrap', wordBreak:'break-word', lineHeight:1.6 }}>
-                <HighlightedMsg text={msg.message} rules={highlightRules} />
+                <HighlightedMsg text={msg.message} rules={highlightRules} priority={priority} />
               </div>
             )}
             {msg.raw && (

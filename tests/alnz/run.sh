@@ -23,6 +23,8 @@ node --test tests/alnz/test_mpds_reference.js
 echo '=== NZ incident formats, job timelines and event search ==='
 node --test tests/alnz/test_nz_incident_formats.mjs
 PYTHONDONTWRITEBYTECODE=1 python3 tests/alnz/test_fenz_event_search.py
+echo '=== NZ received priority and station-cover display ==='
+node --test tests/alnz/test_nz_message_display.mjs
 echo '=== NZ local AI ==='
 node --test tests/alnz/test_local_ai.js
 echo '=== Message FTS maintenance ==='

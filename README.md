@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--025-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--026-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261227-025** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261227-026** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,15 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 026: ambulance callsigns, priority highlighting and station cover
+
+Recognise alphabetic First Response Unit (FRU) callsigns in clean NZ POCSAG
+ambulance headers, and retain the existing private MPDS reference lookup.
+Colour the received priority text automatically, without changing the
+original priority or the rest of the message. Recognise complete K25 station
+cover messages using the received appliance and station names. See
+[Build 026](docs/alnz/UPGRADE_026.md).
 
 ## Build 025: NZ paging format, event search and ambulance job timeline
 

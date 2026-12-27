@@ -20,7 +20,7 @@ const HEADER=/^([A-Z][A-Z0-9-]{1,14}) +(PURPLE|RED|ORANGE|GREEN|YELLOW|BLUE|GREY
 const JOINED_HEADER=/^([A-Z][A-Z0-9-]{1,14}) +(PURPLE|RED|ORANGE|GREEN|YELLOW|BLUE|GREY|GRAY|WHITE)(\d{2}[A-EO]\d{2}[A-Z]{0,4})(?= |$)/i;
 const LOCAL_HEADER=/^([A-Z][A-Z0-9-]{1,14}) +(PURPLE|RED|ORANGE|GREEN|YELLOW|BLUE|GREY|GRAY|WHITE)(?: *([0-9]{1,2}))? *(RESP[1-9]|RESPA[A-Z]{0,4}|ECP[1-9]|HCP0[1-9])(?= |$)/i;
 const EXTRA_CODE=new RegExp('\\b'+CODE+'\\b','i');
-export function detectDispatch(msg){
+function parseDispatchHeader(msg){
   if(!/^POCSAG(?:512|1200|2400)?$/i.test(String(msg?.protocol))||msg?.multipart_status)return null;
   const text=msg?.message;
   if(typeof text!=='string'||text.length>4096||/[\x00-\x1f\x7f\uFFFD]|<[A-Z0-9]{2,5}>|\(\s*Part\s+\d+\s+of\s+\d+\)/i.test(text))return null;
@@ -37,11 +37,27 @@ export function detectDispatch(msg){
   // Address-less reports are allowed if they have a clear callsign, received
   // priority, complete code and genuine narrative (at least two words).
   const narrative=m?header.slice(m[0].length).trim():'';
-  if(!m||!/[0-9]/.test(m[1])||EXTRA_CODE.test(narrative)||
+  if(!m||(!/[0-9]/.test(m[1])&&!/^[A-Z]{2,12}FRU$/i.test(m[1]))||EXTRA_CODE.test(narrative)||
     (!boundary&&!/^[A-Z][A-Z0-9 /,.'-]*\s+[A-Z][A-Z0-9 /,.'-]*$/i.test(narrative)))return null;
   const parts=splitDispatchCode(m[4]);
   if(!parts)return null;
-  return {...parts,rawCode:m[4],receivedPriority:m[2].toUpperCase()+(m[3]?' '+m[3]:'')};
+  // Record the literal priority range, including any explicit priority
+  // number. Do not include a directly joined determinant or local code.
+  // Use original offsets so spacing, case and all message text survive.
+  const lead=text.length-text.trimStart().length;
+  const start=lead+m[1].length+(/^ +/.exec(header.slice(m[1].length))?.[0].length||0);
+  let end=start+m[2].length;
+  if(m[3])end+=(/^ */.exec(text.slice(end))?.[0].length||0)+m[3].length;
+  return {
+    detail:{...parts,rawCode:m[4],receivedPriority:m[2].toUpperCase()+(m[3]?' '+m[3]:'')},
+    priority:{start,end,color:m[2].toUpperCase()}
+  };
+}
+export function detectDispatch(msg){
+  return parseDispatchHeader(msg)?.detail||null;
+}
+export function dispatchPrioritySpan(msg){
+  return parseDispatchHeader(msg)?.priority||null;
 }
 export function detectMpds(msg){
   const d=detectDispatch(msg);

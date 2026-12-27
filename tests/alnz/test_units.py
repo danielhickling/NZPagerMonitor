@@ -38,6 +38,7 @@ class UnitLookup(unittest.TestCase):
             add(5,'24')
             add(6,'24',city='Other City')
             add(7,'A/12B','A')
+            add(8,'55B')
     def test_exact_precedes_property(self):
         r=lookup_pocsag_unit(self.db,'3 /1228 ALPHA RD EXAMPLE SUBURB')
         self.assertEqual(r['address_id'],2)
@@ -47,6 +48,15 @@ class UnitLookup(unittest.TestCase):
         self.assertEqual(r['address_id'],1)
         self.assertEqual(r['provider'],'linz_unit_reference')
         self.assertEqual(lookup(self.db,'25/1228 ALPHA RD EXAMPLE SUBURB')['status'],'not_found')
+    def test_letter_suffix_fallback_is_approximate(self):
+        r=lookup_pocsag_unit(self.db,'B/55 ALPHA RD EXAMPLE SUBURB')
+        self.assertEqual(r['address_id'],8)
+        self.assertEqual(r['provider'],'linz_unit_reference')
+        self.assertEqual(lookup_pocsag_unit(self.db,'A/55 ALPHA RD EXAMPLE SUBURB')['status'],'not_found')
+        with sqlite3.connect(self.db) as c:
+            c.execute('INSERT INTO addresses SELECT 9,number_key,road_key,full_address,unit,suburb,city,district,latitude,longitude FROM addresses WHERE address_id=8')
+        self.assertEqual(lookup_pocsag_unit(self.db,'B/55 ALPHA RD EXAMPLE SUBURB')['status'],'ambiguous')
+
     def test_ambiguous_or_missing_is_not_guessed(self):
         for address,status in [
           ('4/1228 ALPHA RD EXAMPLE SUBURB','ambiguous'),

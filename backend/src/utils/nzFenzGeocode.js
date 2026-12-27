@@ -10,7 +10,7 @@ const CTRL = /[\x00-\x08\x0b-\x1f\x7f\uFFFD]/;
 const NO_MAP = new Set(['FIRETEST','EXERCISE','TEVAC','NE','ADV','FUM','BURNOFF','NOT','MCDEM','FIR2POL','FIR2AMB','POL2FIR','AMB2FIR']);
 const TYPE = /\b(?:RD|ROAD|ST|STREET|AV|AVE|AVENUE|DR|DRIVE|LA|LN|LANE|PL|PLACE|CR|CRES|CRESCENT|TCE|TER|TERRACE|CT|COURT|WAY|HWY|HIGHWAY|BLVD|BOULEVARD|CL|CLOSE|GR|GROVE|PDE|PARADE|SQ|SQUARE|CIR|CIRCLE|MW|MWY|MTWY|MOTORWAY|EXPRESSWAY|RISE|TRACK|WALK|QUAY|ESPLANADE|MEWS|LOOP|GLD|GLADE|LINE|CIRCUIT|CRT|CRESC|TERR|PKWY|PARKWAY)\s+\S/i;
 const HIGHWAY = /\b(?:SH|STATE HIGHWAY)\s*\d+[A-Z]?\s+\S/i;
-const NUMBER = /(?:^|\s)((?:[A-Z0-9]+\/)?\d+[A-Z]?(?:-\d+[A-Z]?)?)\s+(?=[A-Z0-9])/gi;
+const NUMBER = /(?:^|\s)((?:[A-Z0-9]+\/)?\d+[A-Z]?(?:-\d+[A-Z]?)?)(?=\s+[A-Z0-9])/gi;
 const tidy = s => s.trim().replace(/\s+/g,' ');
 function normalise(s) {
   return tidy(s.replace(/\\/g,'/').replace(/\s*[-–—]\s*(?=\d)/g,'-')

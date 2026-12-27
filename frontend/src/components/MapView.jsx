@@ -485,9 +485,10 @@ export default function MapView({ messages: liveMessages, flyToMsg, onFlyComplet
       // Skip if already geocoded in this session
       if (geocodedRef.current.has(msg.id)) return;
 
-      // NZ FLEX is resolved server-side with LINZ. Never bypass its validation
-      // or reference-point labeling using a browser Nominatim lookup.
-      if (String(geocodeCountry).toLowerCase() === 'nz' && String(msg.protocol).toUpperCase().startsWith('FLEX')) return;
+      // All NZ pager locations are resolved by the offline server parser.
+      // Never bypass its precision labels, explicit GPS/metadata handling or
+      // rejection of status reports with a browser Nominatim request.
+      if (String(geocodeCountry).toLowerCase() === 'nz' && /^(?:FLEX|POCSAG)/i.test(String(msg.protocol))) return;
 
       // Keep NZ ambulance junctions in the offline server resolver as well.
       if (isServerIntersection(msg, geocodeCountry) || isServerUnitAddress(msg, geocodeCountry)) return;

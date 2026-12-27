@@ -1,3 +1,4 @@
+import { normalizeFenzEvent } from '../utils/fenzEvent.mjs';
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Filter, Pause, Play, X, ChevronLeft, ChevronRight, ChevronsLeft, ChevronDown } from 'lucide-react';
@@ -237,11 +238,11 @@ function SourceFilterDropdown({ sources, selected, onChange }) {
 }
 
 export default function FilterBar({ filters, onChange, groups=[], aliases=[], sources=[], paused, onTogglePause, newCount,
-  pageSize, onPageSize, pageOptions, page, totalPages, onPage, totalMessages, codeCategories=null, communityReference=false }) {
+  pageSize, onPageSize, pageOptions, page, totalPages, onPage, totalMessages, codeCategories=null, communityReference=false, showFenzEvent=false, onEventSearch }) {
   const { t } = useTranslation();
 
   const hasProtocol = (filters.protocol || 'all') !== 'all';
-  const hasText   = filters.capcode || filters.keyword;
+  const hasText   = filters.capcode || filters.keyword || filters.event;
   const hasAlias  = filters.alias.length > 0;
   const hasGroup  = filters.group.length > 0;
   const hasSource = filters.source.length > 0;
@@ -270,7 +271,7 @@ export default function FilterBar({ filters, onChange, groups=[], aliases=[], so
         </div>
 
         {(hasText || hasAlias || hasGroup || hasSource || hasProtocol || filters.dispatch) && (
-          <button onClick={() => onChange({ capcode:'', keyword:'', alias:[], group:[], source:[], protocol:'all' })}
+          <button onClick={() => onChange({ capcode:'', keyword:'', event:'', alias:[], group:[], source:[], protocol:'all' })}
             style={{ background:'none', border:'none', cursor:'pointer', color:'var(--text-3)', padding:'0.15rem', flexShrink:0 }}
             title={t('filterBar.clearAll')}>
             <X size={13} />
@@ -347,6 +348,14 @@ export default function FilterBar({ filters, onChange, groups=[], aliases=[], so
         </button>
       </div>
 
+      {showFenzEvent&&<div style={{...S.row,paddingTop:0}}>
+        <label style={S.label} htmlFor="fenz-event">FENZ event</label>
+        <input id="fenz-event" style={{...S.input,width:'125px'}} maxLength={9} placeholder="F1234567" value={filters.event||''}
+          onChange={e=>onChange({...filters,event:e.target.value.toUpperCase()})}
+          onKeyDown={e=>{if(e.key==='Enter'&&normalizeFenzEvent(filters.event))onEventSearch?.(normalizeFenzEvent(filters.event));}}/>
+        <button className="pm-btn" disabled={!normalizeFenzEvent(filters.event)} onClick={()=>onEventSearch?.(normalizeFenzEvent(filters.event))}>Search history</button>
+        <span style={S.label}>{filters.event&&!normalizeFenzEvent(filters.event)?'Enter a complete F + 7 digits.':'Feed filter · history search includes older live-database messages'}</span>
+      </div>}
       {codeCategories&&<div style={{...S.row,paddingTop:0}}>
         <label style={S.label} htmlFor="dispatch-category">Ambulance category</label>
         <select id="dispatch-category" style={{...S.select,maxWidth:'100%'}} value={filters.dispatch||''}

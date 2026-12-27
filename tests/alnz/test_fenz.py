@@ -35,6 +35,22 @@ class TestFenz(unittest.TestCase):
             context['addresses']=['42 EXAMPLE RD EXAMPLE SUBURB EXAMPLE CITY']
             self.assertIsNone(resolve(db,context))
 
+    def test_building_unit_parent_precision(self):
+        with tempfile.TemporaryDirectory() as td:
+            db=pathlib.Path(td)/'fixture.db'
+            with sqlite3.connect(db) as con:
+                con.executescript('CREATE TABLE addresses(address_id INTEGER PRIMARY KEY,number_key TEXT,road_key TEXT,full_address TEXT,unit TEXT,suburb TEXT,city TEXT,district TEXT,latitude REAL,longitude REAL); CREATE INDEX ix_address ON addresses(number_key,road_key);')
+                con.execute('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',(1,'57','EXAMPLE DRIVE','57 Example Drive, Suburb, City','','Suburb','City','District',-36.5,174.5))
+            ctx={'addresses':['MA14/57 EXAMPLE DR SUBURB CITY'],'roads':[],'xy':None}
+            r=resolve(db,ctx)
+            self.assertEqual(r['provider'],'linz_unit_reference')
+            self.assertTrue(r['approximate'])
+            with sqlite3.connect(db) as con:
+                con.execute('INSERT INTO addresses VALUES(?,?,?,?,?,?,?,?,?,?)',(2,'MA14/57','EXAMPLE DRIVE','MA14/57 Example Drive, Suburb, City','MA14','Suburb','City','District',-36.51,174.51))
+            r=resolve(db,ctx)
+            self.assertEqual(r['provider'],'linz')
+            self.assertEqual(r['lat'],-36.51)
+
     def test_number_one_street_reference(self):
         with tempfile.TemporaryDirectory() as td:
             db=pathlib.Path(td)/'fixture.db'

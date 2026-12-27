@@ -17,6 +17,7 @@ export function splitDispatchCode(value){
 }
 const CODE='(?:\\d{1,2}[A-EO]\\d{2}[A-Z]{0,4}|RESP[1-9]|RESPA[A-Z]{0,4}|ECP[1-9]|HCP0[1-9])';
 const HEADER=/^([A-Z][A-Z0-9-]{1,14}) +(PURPLE|RED|ORANGE|GREEN|YELLOW|BLUE|GREY|GRAY|WHITE)(?: *([0-9]{1,2}))? +(\d{1,2}[A-EO]\d{2}[A-Z]{0,4})(?= |$)/i;
+const JOINED_HEADER=/^([A-Z][A-Z0-9-]{1,14}) +(PURPLE|RED|ORANGE|GREEN|YELLOW|BLUE|GREY|GRAY|WHITE)(\d{2}[A-EO]\d{2}[A-Z]{0,4})(?= |$)/i;
 const LOCAL_HEADER=/^([A-Z][A-Z0-9-]{1,14}) +(PURPLE|RED|ORANGE|GREEN|YELLOW|BLUE|GREY|GRAY|WHITE)(?: *([0-9]{1,2}))? *(RESP[1-9]|RESPA[A-Z]{0,4}|ECP[1-9]|HCP0[1-9])(?= |$)/i;
 const EXTRA_CODE=new RegExp('\\b'+CODE+'\\b','i');
 export function detectDispatch(msg){
@@ -24,13 +25,22 @@ export function detectDispatch(msg){
   const text=msg?.message;
   if(typeof text!=='string'||text.length>4096||/[\x00-\x1f\x7f\uFFFD]|<[A-Z0-9]{2,5}>|\(\s*Part\s+\d+\s+of\s+\d+\)/i.test(text))return null;
   const boundary=/; *Flat *\/ *Unit *:/i.exec(text);
-  if(!boundary||boundary.index>512)return null;
-  const header=text.slice(0,boundary.index).trim(),m=HEADER.exec(header)||LOCAL_HEADER.exec(header);
-  if(!m||!/[0-9]/.test(m[1])||EXTRA_CODE.test(header.slice(m[0].length)))return null;
+  if(boundary?.index>512||(!boundary&&text.length>512))return null;
+  const header=(boundary?text.slice(0,boundary.index):text).trim();
+  const joinedCandidate=JOINED_HEADER.exec(header);
+  // A leading zero or trailing zero in the two-digit protocol means a
+  // split into a priority digit and a one-digit protocol is impossible
+  // under the observed 1–9 priorities/protocols. Other glued tokens are
+  // ambiguous; leave them uninterpreted.
+  const joined=joinedCandidate&&/^(?:0[1-9]|[1-9]0)/.test(joinedCandidate[3])?joinedCandidate:null;
+  const m=HEADER.exec(header)||LOCAL_HEADER.exec(header)||(joined?[joined[0],joined[1],joined[2],undefined,joined[3]]:null);
+  // Address-less reports are allowed if they have a clear callsign, received
+  // priority, complete code and genuine narrative (at least two words).
+  const narrative=m?header.slice(m[0].length).trim():'';
+  if(!m||!/[0-9]/.test(m[1])||EXTRA_CODE.test(narrative)||
+    (!boundary&&!/^[A-Z][A-Z0-9 /,.'-]*\s+[A-Z][A-Z0-9 /,.'-]*$/i.test(narrative)))return null;
   const parts=splitDispatchCode(m[4]);
   if(!parts)return null;
-  // Require a space before MPDS numeric tokens, never absorb priority digits.
-  if(parts.family==='MPDS'&&!header.slice(0,m[0].length-m[4].length).endsWith(' '))return null;
   return {...parts,rawCode:m[4],receivedPriority:m[2].toUpperCase()+(m[3]?' '+m[3]:'')};
 }
 export function detectMpds(msg){
@@ -53,6 +63,10 @@ export function lookupDispatch(parts,reference,index){
     const base=index?.get(parts.protocol+parts.level+parts.determinant);
     const suffix=index?.get('suffix:'+parts.protocol+':'+parts.suffix);
     if(base&&suffix)return {entry:{...base,suffix_label:suffix.label},componentOnly:true};
+    // CSV community imports do not carry the independently listed suffix
+    // table. Show the known base only and explicitly leave the suffix unknown.
+    // Never do this for an excluded key or when a TXT suffix table exists.
+    if(base&&!reference.suffixes?.length&&!suffix)return {entry:{...base,suffix_label:''},componentOnly:true,missingSuffix:true};
   }
   return {entry:null,componentOnly:false};
 }

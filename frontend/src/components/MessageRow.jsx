@@ -6,6 +6,9 @@ import MessageNotes from './MessageNotes.jsx';
 import { useSite } from '../context/SiteContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useMpdsReference } from '../context/MpdsReferenceContext.jsx';
+import { parseJobTimeline } from '../utils/nzJobTimeline.mjs';
+import { JobTimelineSummary, JobTimelineDetails } from './NzJobTimeline.jsx';
+import { fenzEventIds } from '../utils/fenzEvent.mjs';
 import { describeMpds } from '../utils/mpdsDisplay.mjs';
 import { MpdsSummary, MpdsMessageDetails } from './MpdsMessageDetails.jsx';
 
@@ -72,10 +75,14 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
   const [reGeocoding, setReGeocoding] = useState(false);
   const [geoResult, setGeoResult] = useState(null);
   const [geoError, setGeoError] = useState(null);
-  const { showMapButton = true, locale, hour12 } = useSite();
+  const { showMapButton = true, locale, hour12, geocodeCountry } = useSite();
   const { user, token } = useAuth();
   const {reference:mpdsReference,index:mpdsIndex}=useMpdsReference();
   const mpds=describeMpds(msg,mpdsReference,mpdsIndex);
+  const timeline=geocodeCountry==='nz'&&!!user&&!user.isGuest?parseJobTimeline(msg):null;
+  const eventIds=geocodeCountry==='nz'?fenzEventIds(msg):[];
+  const eventBadges=eventIds.map(event=><Badge key={event} label={event} color="#f87171"
+    title="FENZ event reference" onClick={onFilter?()=>onFilter('event',event):undefined}/>);
   // Only show map button if message has confirmed stored coordinates in DB
   const hasLocation  = !!(msg.lat && msg.lng);
   const isKeyAlert   = !!(window.__pm_alerts?.has(msg.id));
@@ -196,6 +203,8 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
                 </span>
             }
             <MpdsSummary detail={mpds}/>
+            <JobTimelineSummary timeline={timeline}/>
+            {!!eventIds.length&&<div style={{display:'flex',gap:'.25rem',flexWrap:'wrap'}}>{eventBadges}</div>}
           </div>
           {showMapButton && hasLocation && (
             <span onClick={e => { e.stopPropagation(); onMapClick?.(msg); }}
@@ -297,6 +306,8 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
               : t('messageRow.toneOnly')
             }
             <MpdsSummary detail={mpds}/>
+            <JobTimelineSummary timeline={timeline}/>
+            {!!eventIds.length&&<div style={{display:'flex',gap:'.25rem',flexWrap:'wrap'}}>{eventBadges}</div>}
           </div>
         </div>
 
@@ -326,6 +337,7 @@ export default function MessageRow({ msg, index=0, isNew, highlightRules=[], gro
               )}
             </div>
             <MpdsMessageDetails detail={mpds}/>
+            <JobTimelineDetails timeline={timeline}/>
             {msg.message && (
               <div style={{ fontFamily:'monospace', fontSize:'0.82rem', color:'var(--text-1)',
                 background:'var(--bg-3)', padding:'0.6rem 0.85rem', borderRadius:'0.4rem',

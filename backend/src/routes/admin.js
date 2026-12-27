@@ -253,6 +253,8 @@ router.post('/messages/:id/regeocode', platformOnly, async (req, res) => {
   try {
     const row = getDb().prepare('SELECT message, capcode, protocol, multipart_status FROM messages WHERE id = ?').get(id);
     if (!row) return res.status(404).json({ ok: false, reason: 'Message not found' });
+    if (['partial','inferred'].includes(row.multipart_status))
+      return res.json({ok:false,reason:'Unverified multipart message; location not resolved'});
 
     const cc = (_gs('site_settings', {}).geocodeCountry || '');
     const { parseLocation, geocodeAddress } = require('../utils/parseLocation');

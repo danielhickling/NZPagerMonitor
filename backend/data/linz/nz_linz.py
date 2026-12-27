@@ -129,7 +129,7 @@ def lookup(db, address):
     return {'status':'ambiguous' if matches else 'not_found','match_count':len(matches)}
 
 def lookup_pocsag_unit(db, address):
-    """POCSAG-only parent property reference; never override an ambiguous unit."""
+    """Unit or parent property reference; never override an ambiguous unit."""
     query = re.sub(r'(?:^| )NEW ZEALAND$', '', norm(address)).strip().lstrip('/')
     unit = re.fullmatch(r'[A-Z0-9]{1,12}/(\d+[A-Z]? +[^/]+)', query)
     if not unit:
@@ -140,6 +140,16 @@ def lookup_pocsag_unit(db, address):
     base = lookup(db, unit.group(1))
     if base['status'] == 'matched':
         return {**base, 'provider':'linz_unit_reference'}
+    # A single letter may be represented as a house-number suffix rather than
+    # a separate flat. Treat this only as an approximate property reference,
+    # never an exact unit match. Do not try on ambiguous parent addresses.
+    alternative = re.fullmatch(r'([A-Z])/(\d+) (.+)', query)
+    if base['status'] == 'not_found' and alternative:
+        letter, number, rest = alternative.groups()
+        suffix = lookup(db, number + letter + ' ' + rest)
+        if suffix['status'] == 'matched':
+            return {**suffix, 'provider':'linz_unit_reference'}
+        return suffix
     return base
 
 

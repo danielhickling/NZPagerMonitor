@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--024-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--025-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261227-024** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261227-025** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,23 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 025: NZ paging format, event search and ambulance job timeline
+
+Handle explicit standalone degrees/decimal-minutes GPS fixes, trim known
+ambulance response-form fields from address queries, and recognise compound
+FENZ unit addresses following building numbers. Exact LINZ matching remains
+preferred; missing units may map to a clearly labelled approximate parent
+property (a lettered street-number suffix is considered only if the parent
+does not exist). Keep NZ pager mapping on the offline server.
+
+The feed now has an exact FENZ event filter and **Search history** action;
+the archive search accepts the same event numbers. Recognise clean
+address-less ambulance reports and unambiguous joined priority/code
+formats. Show reported job milestone times and elapsed intervals, without
+inventing a dispatch time. Community CSV lookup may show the known base
+code when its suffix is missing; TXT imports retain separately listed
+suffixes. See [Build 025](docs/alnz/UPGRADE_025.md).
 
 ## Build 024: simplified ambulance reference import
 

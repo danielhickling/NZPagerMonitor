@@ -17,7 +17,7 @@ export default function MpdsReferenceConfig(){
   const [code,setCode]=useState('');
   const [kind,setKind]=useState('community');
   const [excluded,setExcluded]=useState([]);
-  const parts=splitDispatchCode(code),{entry,componentOnly}=lookupDispatch(parts,reference,index);
+  const parts=splitDispatchCode(code),{entry,componentOnly,missingSuffix}=lookupDispatch(parts,reference,index);
   const count=reference?.entries?.length||0;
   function downloadTemplate(){
     const url=URL.createObjectURL(new Blob([template],{type:'text/csv;charset=utf-8'}));
@@ -116,7 +116,7 @@ export default function MpdsReferenceConfig(){
       <input className="pm-input" aria-label="Determinant code" placeholder="e.g. 17B04G or RESP4" maxLength={12} value={code} onChange={e=>setCode(e.target.value.toUpperCase())}/>
       {code.trim()&&<div role="status" style={{...hint,marginTop:'.6rem'}}>
         {parts?<><div><strong>{parts.code}</strong> · {parts.family==='MPDS'?'Protocol '+parts.protocol+' · Level '+parts.level+' · Determinant '+parts.determinant+(parts.suffix?' · Suffix '+parts.suffix:''):parts.family}</div>
-          {reference?.kind==='community'&&entry&&<p style={{color:'var(--accent-amber)'}}>Community — unverified. {componentOnly?'Base and suffix listed independently; not an exact combined code.':'Exact listed code.'}</p>}
+          {reference?.kind==='community'&&entry&&<p style={{color:'var(--accent-amber)'}}>Community — unverified. {missingSuffix?'Base code only; suffix unknown.':componentOnly?'Base and suffix listed independently; not an exact combined code.':'Exact listed code.'}</p>}
           {entry?<dl style={{display:'grid',gridTemplateColumns:'auto 1fr',gap:'.25rem .75rem',fontSize:'.8rem'}}>
             {Object.entries({protocol_label:'Protocol',level_label:'Level',determinant_label:'Determinant',suffix_label:'Suffix'}).map(([key,label])=>entry[key]?<div key={key} style={{display:'contents'}}><dt>{label}</dt><dd>{entry[key]}</dd></div>:null)}
           </dl>:<p>{count?'No exact reference entry.':'No authorised reference loaded.'} No meaning inferred.</p>}

@@ -5,7 +5,7 @@ No external geocoding or database modifications.
 """
 import json, math, re, sqlite3, sys
 from pathlib import Path
-from nz_linz import lookup, norm, road_key, localities
+from nz_linz import lookup, lookup_pocsag_unit, norm, road_key, localities
 
 def inverse_nztm(east, north):
     a=6378137.0; f=1/298.257222101; k=.9996
@@ -140,10 +140,15 @@ def resolve(db,context):
     # Prefer unambiguous exact LINZ match. Candidate order is explicit street address first.
     for q in addresses[:4]:
         if not isinstance(q,str) or len(q)>512: continue
-        r=lookup(db,q)
+        # A clearly supplied compound unit/property address may resolve to the
+        # parent building, but its map pin must stay approximate.
+        is_unit=re.match(r'^[A-Z0-9]{1,12}/\d+[A-Z]?\s+',norm(q))
+        r=lookup_pocsag_unit(db,q) if is_unit else lookup(db,q)
         if r.get('status')=='ambiguous': return None
         if r.get('status')!='matched': continue
-        result=dict(lat=r['lat'],lng=r['lng'],query=r['address'],display=r['address'],provider='linz')
+        result=dict(lat=r['lat'],lng=r['lng'],query=r['address'],display=r['address'],provider=r.get('provider','linz'))
+        if r.get('provider')=='linz_unit_reference':
+            return dict(result,approximate=True)
         if xy and distance(xy,(r['lat'],r['lng']))<=250:
             result.update(lat=xy[0],lng=xy[1],provider='fenz_xy_validated',display=r['address'])
         return result

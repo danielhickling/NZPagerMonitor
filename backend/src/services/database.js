@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const logger = require('../utils/logger');
 const { buildDongleSourceId } = require('../utils/dongleSource');
 const { hashToken } = require('../utils/tokens');
+const { normalizeFenzEvent, matchesFenzEvent } = require('../utils/fenzEvent');
 const { initializeMessageFts } = require('./messageFts');
 
 const DB_PATH = process.env.DB_PATH || './data/pagermonitor.db';
@@ -765,7 +766,8 @@ function getHistory(orgId, limit = 200) {
 function searchMessages(orgId, query, limit = 100, before = null, filterFn = null) {
   const safe  = query.replace(/['"*]/g, '').trim();
   const terms = safe.split(/\s+/).filter(Boolean);
-  const ftsQuery = terms.map(t => `${t}*`).join(' ');
+  const event = getSetting('site_settings', {})?.geocodeCountry==='nz' ? normalizeFenzEvent(query) : null;
+  const ftsQuery = event ? `message : "${event}"` : terms.map(t => `${t}*`).join(' ');
   const db = getDb();
   const MAX_SCAN = 5000;
   let cursor = before;
@@ -804,7 +806,7 @@ function searchMessages(orgId, query, limit = 100, before = null, filterFn = nul
 
     cursor = rows[rows.length - 1].id;
     const enriched = enrichSourceLabels(rows);
-    collected = collected.concat(filterFn ? enriched.filter(filterFn) : enriched);
+    collected = collected.concat(enriched.filter(row=>(!event||matchesFenzEvent(row,event))&&(!filterFn||filterFn(row))));
 
     if (rows.length < batchSize) { exhausted = true; break; } // that batch itself reached the end
   }

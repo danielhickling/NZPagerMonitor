@@ -5,6 +5,7 @@ const path     = require('path');
 const fs       = require('fs');
 const logger   = require('../utils/logger');
 const { getDb, getSetting, enrichSourceLabels } = require('./database');
+const { normalizeFenzEvent } = require('../utils/fenzEvent');
 const { initializeMessageFts } = require('./messageFts');
 
 const DB_PATH      = process.env.DB_PATH      || './data/pagermonitor.db';
@@ -114,7 +115,16 @@ function archiveOldMessages(days) {
 // ── Search archive ────────────────────────────────────────────────────────────
 function searchArchive(query, limit = 100) {
   const safe = query.replace(/['"*]/g, '');
-  const rows = getArchiveDb().prepare(`
+  const event = getSetting('site_settings', {})?.geocodeCountry==='nz' ? normalizeFenzEvent(query) : null;
+  // Use a message-column exact FTS token and a literal hashtag with a
+  // non-alphanumeric boundary. Apply before LIMIT; never match an alias.
+  const rows = event ? getArchiveDb().prepare(`
+    SELECT m.* FROM messages_fts f JOIN messages m ON m.id = f.rowid
+    WHERE messages_fts MATCH ? AND UPPER(m.protocol) IN ('FLEX','FLEX_NEXT')
+      AND (UPPER(m.message) GLOB ? OR UPPER(m.message) GLOB ?)
+    ORDER BY m.id DESC LIMIT ?
+  `).all(`message : "${event}"`, '*#'+event+'[^A-Z0-9]*', '*#'+event, limit)
+    : getArchiveDb().prepare(`
     SELECT m.* FROM messages_fts f
     JOIN messages m ON m.id = f.rowid
     WHERE messages_fts MATCH ?

@@ -20,6 +20,9 @@ echo '=== NZ POCSAG intersections ==='
 node --test tests/alnz/test_pocsag_intersections.js
 echo '=== Private MPDS reference ==='
 node --test tests/alnz/test_mpds_reference.js
+echo '=== NZ incident formats, job timelines and event search ==='
+node --test tests/alnz/test_nz_incident_formats.mjs
+PYTHONDONTWRITEBYTECODE=1 python3 tests/alnz/test_fenz_event_search.py
 echo '=== NZ local AI ==='
 node --test tests/alnz/test_local_ai.js
 echo '=== Message FTS maintenance ==='

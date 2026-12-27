@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react';
 import { X, SearchX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { matchesFenzEvent } from '../utils/fenzEvent.mjs';
 import MessageRow from './MessageRow.jsx';
 import { usePtrScroll } from '../hooks/usePtrScroll.js';
 
 // Click-to-filter on a result's capcode/alias/group narrows the currently
 // loaded search results in place — it's a local refinement of this result
 // set, unrelated to the feed's own filters.
-const EMPTY_FILTER = { capcode: '', alias: '', group: '' };
+const EMPTY_FILTER = { capcode: '', alias: '', group: '', event: '' };
 
-export default function SearchPanel({ results, searching, onClear, highlightRules = [], groups = [], onMapClick, onDelete, onLoadMore, hasMore, loadingMore, onAddAlias }) {
+export default function SearchPanel({ results, searching, onClear, highlightRules = [], groups = [], onMapClick, onDelete, onLoadMore, hasMore, loadingMore, onAddAlias, eventQuery }) {
   const { t } = useTranslation();
   const { ref: scrollRef } = usePtrScroll();
   const [localFilter, setLocalFilter] = useState(EMPTY_FILTER);
@@ -20,8 +21,9 @@ export default function SearchPanel({ results, searching, onClear, highlightRule
 
   const filteredResults = useMemo(() => {
     if (!results) return results;
-    if (!localFilter.capcode && !localFilter.alias && !localFilter.group) return results;
+    if (!localFilter.capcode && !localFilter.alias && !localFilter.group && !localFilter.event) return results;
     return results.filter(m => {
+      if (localFilter.event && !matchesFenzEvent(m,localFilter.event)) return false;
       if (localFilter.capcode && m.capcode !== localFilter.capcode) return false;
       if (localFilter.alias && (m.alias_name || m.alias) !== localFilter.alias) return false;
       if (localFilter.group && (m.group_name || m.parent_group_name) !== localFilter.group) return false;
@@ -29,7 +31,7 @@ export default function SearchPanel({ results, searching, onClear, highlightRule
     });
   }, [results, localFilter]);
 
-  const activeFilterValue = localFilter.capcode || localFilter.alias || localFilter.group;
+  const activeFilterValue = localFilter.capcode || localFilter.alias || localFilter.group || localFilter.event;
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -37,6 +39,7 @@ export default function SearchPanel({ results, searching, onClear, highlightRule
         padding: '0.5rem 1rem', borderBottom: '1px solid var(--border)', background: 'var(--bg-1)', flexShrink: 0, gap: '0.5rem' }}>
         <span style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-2)', display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
           {searching ? t('searchPanel.searching') : results ? t('searchPanel.resultCount', { count: filteredResults.length }) : t('searchPanel.searchResults')}
+          {eventQuery&&<span style={{fontSize:'.72rem',color:'var(--accent-red)'}}>FENZ {eventQuery}</span>}
           {activeFilterValue && (
             <span onClick={() => setLocalFilter(EMPTY_FILTER)} title={t('searchPanel.clearFilter')} style={{
               display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.68rem',

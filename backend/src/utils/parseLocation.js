@@ -597,6 +597,35 @@ function legacyCandidates(text, country) {
 function parseLocation(text, countryCode = 'si', homeHint = null, protocol = null) {
   if (!text) return { lat: null, lng: null };
 
+  const nz = String(countryCode).toLowerCase() === 'nz';
+  const pocsag = /^POCSAG(?:512|1200|2400)?$/i.test(String(protocol || ''));
+  if (nz && (pocsag || String(protocol || '').toUpperCase() === 'FLEX')) {
+    // Standalone GPS fixes in degrees and decimal minutes. Reject malformed
+    // or out-of-region pairs rather than interpreting the minutes as degrees.
+    const gps = /^\s*(\d{1,2})[°\s]+(\d{1,2}(?:\.\d+))\s*['′]\s*([NS])\s*[, ]+\s*(\d{1,3})[°\s]+(\d{1,2}(?:\.\d+))\s*['′]\s*([EW])\s*$/i.exec(text);
+    if (gps) {
+      const lat = (Number(gps[1])+Number(gps[2])/60)*(gps[3].toUpperCase()==='S'?-1:1);
+      const lng = (Number(gps[4])+Number(gps[5])/60)*(gps[6].toUpperCase()==='W'?-1:1);
+      if (Number(gps[2])<60 && Number(gps[5])<60 && lat>=-48 && lat<=-33 &&
+          ((lng>=165 && lng<=180)||(lng>=-180 && lng<=-175))) return {lat,lng};
+      return {lat:null,lng:null,candidates:[]};
+    }
+    if (/^\s*\d{1,2}[°\s]+\d+(?:\.\d+)?\s*['′]\s*[NS]/i.test(text))
+      return {lat:null,lng:null,candidates:[]};
+    if (pocsag) {
+      // Status reports contain time and job numbers, not street addresses.
+      if (/^\s*Unit\s*:\s*[A-Z0-9-]+\s+Job\s*#/i.test(text)) return {lat:null,lng:null,candidates:[]};
+      // Strip only the known response-form tail after an explicit address.
+      // Never remove words from the actual address or original stored page.
+      const field = /\bFlat\s*\/\s*Unit\s*:/i.exec(text);
+      if (field && !/[\x00-\x1f\x7f\uFFFD]/.test(text)) {
+        const bodyStart=field.index+field[0].length;
+        const tail=/\s+Response\s*#\s*:\s*\d+/i.exec(text.slice(bodyStart));
+        if (tail) text=text.slice(0,bodyStart+tail.index).trimEnd();
+      }
+    }
+  }
+
   // ALNZ FENZ geocoder 001: protocol-scoped before generic coordinates/addresses.
   if (String(countryCode).toLowerCase() === 'nz' && String(protocol || '').toUpperCase() === 'FLEX') {
     const context = require('./nzFenzGeocode').parseFenz(text);

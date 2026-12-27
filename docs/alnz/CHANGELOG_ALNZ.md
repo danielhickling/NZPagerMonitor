@@ -3,6 +3,15 @@
 The project display name is NZ Pager Monitor. Historical ALNZ build filenames
 and identifiers remain unchanged.
 
+## 20261227-025
+- NZ geocoding: parse standalone degrees/decimal-minutes coordinates with minute and NZ-region checks; remove known response-form metadata after a labelled ambulance address. Do not treat unit job-status reports as addresses.
+- FENZ compound addresses following a building number are evaluated first. Exact units take precedence; a uniquely matched parent is an approximate property reference. In POCSAG and FENZ, a single-letter flat with no exact unit or parent can try the matching lettered street number, explicitly approximate. Ambiguity remains unmapped; no LINZ database rebuild.
+- Keep NZ pager map resolution on the local server, including historical re-geocode. Prevent browser fallback from sending NZ pager address queries to external services. Withhold manual re-geocode for unverified multipart records.
+- Recognise clean address-less NZ ambulance reports with explicit callsign, priority, code and narrative, and unambiguous directly joined two-digit protocol forms. Preserve received priority and unknown suffixes. Show known code components in CSV community imports without fabricating a suffix; TXT preserves independent suffix descriptions, private exact matching and blocked-key rejection unchanged.
+- Display recorded Responded, Located, Departed and Destination milestones, elapsed response-to-located, on-scene, transport and total intervals. The dispatch time is not in these reports. Infer at most one plausible midnight rollover, otherwise withhold elapsed times. No changes to raw messages or clinical priority.
+- Add clickable FENZ event IDs, exact feed filter, exact-token live-history search and archive search. Do not match partial or longer IDs, aliases or other protocols. Respect existing organisation filters and pagination/limits.
+- Add source-level regression and synthetic SQLite coverage. No new dependencies, database migration, or SDR settings changes.
+
 ## 20261227-024
 - Simplify Settings → Site → MPDS Reference: select a CSV or supported community TXT file and click Import reference. The action confirms permission, validates before replacing the active reference, and enables display immediately. No mandatory metadata or separate checkbox for community files.
 - Default to an unverified community reference, record the local filename and unspecified edition instead of inventing provenance. Optional advanced details retain support for a private versioned CSV. TXT imports preserve independent suffixes and exclusions; CSV imports contain exact listed entries.

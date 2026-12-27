@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { useAuth }      from './context/AuthContext.jsx';
 import { useSite }      from './context/SiteContext.jsx';
 import { useMpdsReference } from './context/MpdsReferenceContext.jsx';
+import { normalizeFenzEvent, matchesFenzEvent } from './utils/fenzEvent.mjs';
 import { dispatchCategory, dispatchCategories } from './utils/mpdsDisplay.mjs';
 import { useWebSocket, subscribeWsMessages } from './hooks/useWebSocket.js';
 import { fetchHistory, fetchSearch, fetchStatus, fetchRules, fetchGroups, fetchAliases, fetchSources, adminFetchUpdateStatus } from './utils/api.js';
@@ -66,7 +67,7 @@ export default function App() {
 
   const { messages, wsStatus, sdrStatus, prependHistory, appendHistory, removeMessage } = useWebSocket(BACKEND_URL);
 
-  const [filters, setFilters]               = useState(() => ({ capcode:'', keyword:'', alias:[], group:[], source:[], protocol: readPreference('alnz.feed.protocol', protocolOptions, 'all') }));
+  const [filters, setFilters]               = useState(() => ({ capcode:'', keyword:'', event:'', alias:[], group:[], source:[], protocol: readPreference('alnz.feed.protocol', protocolOptions, 'all') }));
   useEffect(() => { writePreference('alnz.feed.protocol', filters.protocol || 'all'); }, [filters.protocol]);
   const [searchResults, setSearchResults]   = useState(null);
   const [searching, setSearching]           = useState(false);
@@ -349,6 +350,7 @@ export default function App() {
   // Click-to-filter from message rows
   const handleRowFilter = useCallback((type, value) => {
     setFilters(f => {
+      if (type === 'event') return { ...f, event: f.event === value ? '' : value };
       if (type === 'capcode') return { ...f, capcode: f.capcode === value ? '' : value };
       // Clicking a badge is a "quick filter to just this one" — it replaces whatever
       // multi-select the group/alias dropdown had, rather than adding to it, since the
@@ -375,6 +377,7 @@ export default function App() {
     .map(m => resolvedLocations[m.id] ? { ...m, ...resolvedLocations[m.id] } : m)
     .filter(m => {
     if (!matchesProtocol(m, filters.protocol)) return false;
+    if (geocodeCountry==='nz'&&filters.event&&!matchesFenzEvent(m,normalizeFenzEvent(filters.event))) return false;
     if(dispatchEnabled&&filters.dispatch&&dispatchCategory(m)!==filters.dispatch)return false;
     if (filters.capcode && !m.capcode?.includes(filters.capcode)) return false;
     if (filters.alias.length && !filters.alias.includes(m.alias_name || m.alias)) return false;
@@ -385,7 +388,7 @@ export default function App() {
       catch { if (!(m.message || '').toLowerCase().includes(filters.keyword.toLowerCase())) return false; }
     }
     return true;
-  }), [feedMessages, filters, resolvedLocations,dispatchEnabled]);
+  }), [feedMessages, filters, resolvedLocations,dispatchEnabled,geocodeCountry]);
 
   const effectiveSdrStatus = sdrStatus ?? pollSdrStatus;
   const allDisplay         = filteredMessages;
@@ -439,6 +442,8 @@ export default function App() {
           filters={filters}
           codeCategories={dispatchEnabled?codeCategories:null}
           communityReference={dispatchReference?.kind==='community'}
+          showFenzEvent={geocodeCountry==='nz'}
+          onEventSearch={event=>handleSearch(event)}
           groups={groups}
           aliases={aliases}
           sources={sources}
@@ -505,7 +510,7 @@ export default function App() {
             </div>
           )}
           <div style={{ position:'absolute', inset:0, display: view === 'search' ? 'flex' : 'none', flexDirection:'column' }}>
-            <SearchPanel key={searchQuery} results={searchResults} searching={searching}
+            <SearchPanel key={searchQuery} results={searchResults} searching={searching} eventQuery={geocodeCountry==='nz'?normalizeFenzEvent(searchQuery):null}
               highlightRules={highlightRules} groups={groups}
               onMapClick={handleMapClick}
               onDelete={id => setSearchResults(r => r?.filter(m => m.id !== id))}

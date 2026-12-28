@@ -1,7 +1,6 @@
 # NZ Pager Monitor — change history
 
-The project display name is NZ Pager Monitor. Historical ALNZ build filenames
-and identifiers remain unchanged.
+The project display name is NZ Pager Monitor. 
 
 ## 20261227-031
 - Recognise clean, complete NZ degrees/decimal-minutes GPS reports with an optional single syntactically recognisable callsign prefix. Convert the received coordinates directly without LINZ or AI.
@@ -191,4 +190,4 @@ and identifiers remain unchanged.
 - Restore the five missing tracked upstream resources; add fresh-install guide.
 
 ## 20261223-001
-- Initial ALNZ source snapshot and regression suite.
+- Initial source snapshot and regression suite.

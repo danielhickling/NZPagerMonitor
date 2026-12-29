@@ -8,6 +8,7 @@ import { Cpu, Database, Bell, Tag, Terminal, Server, Users, Highlighter,
 import ErrorBoundary  from '../ErrorBoundary.jsx';
 import SdrControl     from './SdrControl.jsx';
 import ReceiverHealth from './ReceiverHealth.jsx';
+import RfDiagnostics from './RfDiagnostics.jsx';
 import ProtocolSupervision from './ProtocolSupervision.jsx';
 import SystemStats    from './SystemStats.jsx';
 import SystemHealth from './SystemHealth.jsx';
@@ -51,6 +52,7 @@ import DiscordRelay        from './DiscordRelay.jsx';
 const TABS = [
   { group: 'SDR' },
   { id:'sdr',         label:'SDR Control',    icon:<Cpu size={14}/>,        sdrOnly: true,    platformOnly: true },
+  { id:'rfdiagnostics', label:'RF Diagnostics', icon:<Activity size={14}/>, sdrOnly:true, platformOnly:true },
   { id:'receiverhealth', label:'Receiver Health', icon:<Activity size={14}/>, platformOnly: true },
   { id:'protocolsupervision', label:'Protocol Supervision', icon:<Radio size={14}/>, platformOnly: true },
   { id:'logs',        label:'Live Logs',      icon:<Terminal size={14}/>,   sdrOnly: true,    platformOnly: true },
@@ -105,6 +107,7 @@ const TABS = [
 
 function TabContent({ tab, sdrStatus, serverStatus, onRulesChange, onGroupsChange, onResetMap, prefillAliasCapcode, onAliasPrefillHandled }) {
   switch (tab) {
+    case 'rfdiagnostics': return <RfDiagnostics />;
     case 'receiverhealth': return <ReceiverHealth />;
     case 'protocolsupervision': return <ProtocolSupervision />;
     case 'sdr':         return <SdrControl sdrStatus={sdrStatus} />;

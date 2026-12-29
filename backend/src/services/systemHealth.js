@@ -84,7 +84,7 @@ function localSummary(){
   const sdr=require('./sdr'),status=sdr.getStatus();
   if(process.env.DISABLE_SDR==='true')return {expectedRunning:false,local:[],restarting:false};
   return {expectedRunning:status.expectedRunning===true,local:sdr.getReceiverHealth().map(r=>({
-    source_id:r.source_id,label:clean(r.label),frequency:r.frequency,running:r.running,active:r.active,failed:r.failed,
+    source_id:r.source_id,label:clean(r.label),frequency:r.frequency,running:r.running,active:r.active,failed:r.failed,diagnostic:r.diagnostic,
     startedAt:r.startedAt,lastMessage:r.lastMessage,protocols:r.protocols,gain:r.gain,ppm:r.ppm
   })).slice(0,128),globalRestartRequests:status.restarts||0};
 }

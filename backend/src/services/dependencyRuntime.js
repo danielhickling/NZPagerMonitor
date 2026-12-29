@@ -78,9 +78,10 @@ function loadStack(base,id,arch=process.arch) {
   for (const name of ['librtlsdr.so.0','libusb-1.0.so.0']) {
     if (!libDirs.some(d=>{try {safeFile(dir,path.relative(dir,path.join(d,name)));return true;}catch(_){return false;}})) throw new Error('Missing managed SDR library');
   }
+  let power;try{power=safeFile(dir,'rtl/usr/bin/rtl_power',true);}catch(_){}
   return {id,mode:'managed',manifest,libDirs,
     files:{'multimon-ng':safeFile(dir,'bin/multimon-ng',true),
-      rtl_fm:safeFile(dir,'rtl/usr/bin/rtl_fm',true),rtl_test:safeFile(dir,'rtl/usr/bin/rtl_test',true)}};
+      rtl_fm:safeFile(dir,'rtl/usr/bin/rtl_fm',true),rtl_test:safeFile(dir,'rtl/usr/bin/rtl_test',true),...(power?{rtl_power:power}:{})}};
 }
 function startupRuntime(base=root) {
   try {
@@ -95,7 +96,7 @@ function startupRuntime(base=root) {
 }
 function commandFor(name,runtime,env=process.env) {
   if(runtime.mode!=='managed'||!Object.hasOwn(runtime.files,name)) return {file:name,env};
-  const isRtl=name==='rtl_fm'||name==='rtl_test';
+  const isRtl=name==='rtl_fm'||name==='rtl_test'||name==='rtl_power';
   return {file:runtime.files[name],env:isRtl?{...env,LD_LIBRARY_PATH:runtime.libDirs.join(path.delimiter)}:env};
 }
 let runtime=startupRuntime();

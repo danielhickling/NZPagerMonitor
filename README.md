@@ -6,9 +6,9 @@ adapted for authorised New Zealand paging networks.
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
-[![NZ build](https://img.shields.io/badge/NZ%20build-20261227--031-blue)](docs/alnz/CHANGELOG_ALNZ.md)
+[![NZ build](https://img.shields.io/badge/NZ%20build-20261229--032-blue)](docs/alnz/CHANGELOG_ALNZ.md)
 
-**Current NZ Pager Monitor release: 20261227-031** · Imported upstream application version: 2.5.0
+**Current NZ Pager Monitor release: 20261229-032** · Imported upstream application version: 2.5.0
 
 NZ Pager Monitor is an independently maintained customisation of
 [Dj3ky/PagerMonitor](https://github.com/Dj3ky/PagerMonitor), rather than a
@@ -25,6 +25,18 @@ to use the new display name.
 [NZ Git migration and system updates](docs/alnz/UPGRADE_010.md) ·
 [release changelog](docs/alnz/CHANGELOG_ALNZ.md) ·
 [Upstream feature reference](README_UPSTREAM.md)
+
+## Build 032: RF receiver commissioning
+
+**Settings → SDR → RF Diagnostics** runs a temporary, per-receiver gain sweep
+(14.4, 20.7 and 32.8 dB) or USB/sample-clock stability test from the web
+interface. For a multi-receiver installation with unique USB serial numbers,
+the selected receiver is intentionally paused while the others continue
+reception. The job runs server-side, supports cancellation, and attempts to
+restore and verify the original decoder pipeline. View spectrum and waterfall
+summaries, relative noise/channel margins and a conditional gain suggestion;
+export the last result as JSON. No gain or PPM changes are automatic.
+See [Build 032](docs/alnz/UPGRADE_032.md).
 
 ## Build 031: callsign-prefixed GPS fixes
 

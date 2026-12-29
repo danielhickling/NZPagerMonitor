@@ -35,6 +35,7 @@ const logger = require('../utils/logger');
 const { purgeAllMessages, purgeBefore } = require('../services/messageFts');
 const dedup = require('../services/dedup');
 const webUpdate = require('../services/webUpdateJob');
+const rfDiagnostics = require('../services/rfDiagnostics');
 
 // All admin routes require at least editor role by default
 // Sensitive routes explicitly require requireAdmin/requirePlatformAdmin below
@@ -60,6 +61,7 @@ function effectiveOrgId(req) {
 // Keep local receiver configuration stable while candidate health is verified.
 router.use('/sdr', (req,res,next)=>{
   if(!['GET','HEAD','OPTIONS'].includes(req.method)){
+    if(rfDiagnostics.busy() && req.path!=='/rf-diagnostics/cancel')return res.status(409).json({error:'RF diagnostic is running. Cancel or wait for reception to resume.'});
     try{if(webUpdate.busy())return res.status(409).json({error:'System maintenance is running. Wait for it to finish.'});}
     catch(_){return res.status(409).json({error:'Update journal requires recovery.'});}
   }
@@ -87,6 +89,24 @@ router.get('/sdr/health', platformOnly, async (req,res) => {
       current:diagnostics.getReceiverDiagnostics(),
       host:await require('../services/hostDiagnostics').getHostDiagnostics()});
   } catch (_) { res.status(500).json({error:'Receiver diagnostics unavailable'}); }
+});
+// Local RF measurements have no message payloads, and never change gain/PPM.
+router.get('/sdr/rf-diagnostics', platformOnly, (_req,res)=>{
+  res.setHeader('Cache-Control','no-store');
+  try{res.json({job:rfDiagnostics.status(),candidates:require('../services/sdr').diagnosticCandidates(),maintenance:webUpdate.busy()});}
+  catch(_){res.status(503).json({error:'RF diagnostics unavailable'});}
+});
+router.post('/sdr/rf-diagnostics/start',platformOnly,async(req,res)=>{
+  try{
+    const attached=await listAttachedDongles();
+    const job=rfDiagnostics.start(req.body,attached);
+    try{addAuditLog(req.session?.username||'admin','sdr.rf-diagnostic.start',job.source+' '+job.kind);}catch(_){}
+    res.status(202).json({job});
+  }catch(e){res.status(409).json({error:e.message});}
+});
+router.post('/sdr/rf-diagnostics/cancel',platformOnly,(req,res)=>{
+  try{const job=rfDiagnostics.cancel();try{addAuditLog(req.session?.username||'admin','sdr.rf-diagnostic.cancel',job.id);}catch(_){}res.json({job});}
+  catch(e){res.status(409).json({error:e.message});}
 });
 // Protocol-specific silence tracking, separate from the global source dead-air watchdog.
 const protocolSupervision=require('../services/protocolSupervision');
@@ -1431,7 +1451,7 @@ router.get('/update/job', platformOnly, (_req,res)=>{
 });
 router.post('/update/job', platformOnly, async (req,res)=>{
   try {
-    if(webUpdate.busy())return res.status(409).json({error:'An update is already running.'});
+    if(webUpdate.busy()||rfDiagnostics.busy())return res.status(409).json({error:'An update or receiver diagnostic is already running.'});
     const {action,sha,withDependencies}=req.body||{};
     if(!['application','dependencies','rollback'].includes(action)||
       (action==='application'&&(!nzUpdate.SHA.test(sha||'')||typeof withDependencies!=='boolean')))
@@ -1452,6 +1472,7 @@ router.post('/update/job', platformOnly, async (req,res)=>{
       if(!info.ready||!expected||info.localCommits!==expected)return res.status(409).json({error:info.reason||'Running application differs from the checkout.'});
     }
     // Store creation repeats the busy check synchronously after async preflight.
+    if(rfDiagnostics.busy())return res.status(409).json({error:'Wait for the receiver diagnostic to finish.'});
     const job=webUpdate.start(action,expected,action==='application'&&withDependencies);
     try{addAuditLog(req.session?.username||'admin','system.update',action+' queued: '+job.id);}catch(_){}
     res.status(202).json({job});
@@ -1461,12 +1482,13 @@ router.post('/update/job', platformOnly, async (req,res)=>{
 // scoped service restart. Never accept a user-supplied command or target SHA.
 router.post('/update/restart',platformOnly,async(req,res)=>{
   try{
-    if(webUpdate.busy())return res.status(409).json({error:'An update is already running.'});
+    if(webUpdate.busy()||rfDiagnostics.busy())return res.status(409).json({error:'An update or receiver diagnostic is already running.'});
     if(detectUpdateEnvironment().mode!=='host'||process.platform!=='linux'||process.getuid?.()===0)
       return res.status(409).json({error:'Native non-root systemd installation required.'});
     const info=await nzHostUpdateStatus();
     if(!info.restartRetryAvailable||!nzUpdate.SHA.test(info.stagedSha||''))
       return res.status(409).json({error:'No verified staged application restart is available.'});
+    if(rfDiagnostics.busy())return res.status(409).json({error:'Wait for the receiver diagnostic to finish.'});
     const job=webUpdate.retryRestart(info.stagedSha);
     try{addAuditLog(req.session?.username||'admin','system.update','Staged restart retried: '+job.id);}catch(_){}
     res.status(202).json({job});

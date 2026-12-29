@@ -42,6 +42,8 @@ echo '=== Build 009 regression checks ==='
 node --test tests/alnz/test_build009.js
 echo "=== Receiver health and persistence ==="
 node --test tests/alnz/test_receiver_health.js
+echo "=== RF commissioning diagnostics ==="
+node --test tests/alnz/test_rf_diagnostics.js
 echo "=== Per-protocol supervision ==="
 node --test tests/alnz/test_protocol_supervision.js
 echo '=== Consolidated system health ==='

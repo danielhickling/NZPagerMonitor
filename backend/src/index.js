@@ -234,6 +234,7 @@ async function main() {
     logger.info(`${sig} received`);
     systemHealth.stop();
     protocolSupervision.stop();
+    require('./services/rfDiagnostics').noteShutdown();
     stopSdrPipeline();
     receiverDiagnostics.stopDiagnostics();
     arsoWeather.stop();

@@ -249,7 +249,7 @@ const service=createSupervision({
   list:()=>process.env.DISABLE_SDR==='true'?[]:require('./sdr').getReceiverHealth(),
   load:()=>require('./database').getSetting('nz_protocol_supervision',null),
   save:value=>require('./database').setSetting('nz_protocol_supervision',value),
-  maintenance:()=>require('./webUpdateJob').busy(),
+  maintenance:()=>require('./webUpdateJob').busy()||require('./rfDiagnostics').busy(),
   restart:row=>require('./sdr').restartSupervisedReceiver(row.source_id,row.frequency),
   notify:payload=>require('./websocket').broadcast({type:'protocol_supervision',...payload}),
   report:e=>require('../utils/logger')[e.type==='overdue'?'warn':'info']('Protocol supervision: '+e.source_id+' '+e.frequency+' '+e.protocol+' — '+e.detail),

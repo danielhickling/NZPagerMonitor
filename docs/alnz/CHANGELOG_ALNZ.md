@@ -1,6 +1,12 @@
 # NZ Pager Monitor — change history
 
-The project display name is NZ Pager Monitor. 
+The project display name is NZ Pager Monitor.
+
+## 20261229-032
+- Add platform-admin Settings → SDR → RF Diagnostics for local multi-dongle installations with unique serial numbers. Run an explicitly confirmed, bounded gain sweep or USB/sample-clock stability test on one selected receiver; other running pipelines are not intentionally stopped.
+- Confirm device identity and exclusive release before capture, block overlapping SDR configuration and system web updates, support cancel and attempt restoration of the original pipeline with audio verification. Protocol supervision pauses during tests; the diagnostic receiver is not classified as failed merely for pausing.
+- Show relative quiet power, local channel-to-noise margins, activity counts, spectrum summaries and waterfalls. Suggest a conservative gain only if every gain window contains sufficient identifiable activity; never change gain or infer RF PPM correction automatically. Retain only aggregate, last-job in-memory results, with JSON export.
+- Add regression tests for actual RTL power CSV geometry, broadband interference, recommendation withholding, cancellation, failed/verified restoration, device identity and per-receiver pipeline isolation. No message, database, LINZ or dependency-installation changes.
 
 ## 20261227-031
 - Recognise clean, complete NZ degrees/decimal-minutes GPS reports with an optional single syntactically recognisable callsign prefix. Convert the received coordinates directly without LINZ or AI.

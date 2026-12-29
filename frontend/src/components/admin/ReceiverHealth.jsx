@@ -21,7 +21,7 @@ function Field({label,value}) {
 
 function ReceiverCard({receiver:r,now,remote=false}) {
   const label = remote ? (!r.online ? 'Client offline' : r.running===true ? 'Client online · SDR running' : r.running===false ? 'Client online · SDR stopped' : 'Client online · SDR unknown')
-    : r.running ? 'Audio flowing' : r.failed ? 'Pipeline error' : r.active ? 'Waiting for audio' : 'Stopped';
+    : r.diagnostic ? 'RF diagnostic — intentionally paused' : r.running ? 'Audio flowing' : r.failed ? 'Pipeline error' : r.active ? 'Waiting for audio' : 'Stopped';
   const color = remote ? (!r.online || r.running===false ? 'var(--accent-amber)' : 'var(--accent-green)') : r.running ? 'var(--accent-green)' : r.failed ? 'var(--accent-red)' : 'var(--text-3)';
   return <div className="pm-card" style={{minWidth:0}}>
     <div className="pm-section-title" style={{overflowWrap:'anywhere'}}>{r.label}</div>

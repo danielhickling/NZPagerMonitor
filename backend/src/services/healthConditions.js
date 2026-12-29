@@ -45,12 +45,12 @@ function buildConditions(sample,cfg,now=Date.now()){
       if(ids.get(r.source_id)!==1)continue;
       const label=r.label||r.source_id,info=[label,r.frequency].filter(Boolean).join(' · ');
       const expected=sample.expectedRunning===true, disabled=sample.expectedRunning===false;
-      add('receiver',r.source_id,info, r.running?'Receiver audio pipeline is running':'Expected receiver pipeline is not ready',
-        disabled?'inactive':!expected?'unknown':r.running?'ok':'bad',th.receiverMinutes*MINUTE);
+      add('receiver',r.source_id,info, r.diagnostic?'RF diagnostic in progress':r.running?'Receiver audio pipeline is running':'Expected receiver pipeline is not ready',
+        disabled?'inactive':!expected||r.diagnostic?'unknown':r.running?'ok':'bad',th.receiverMinutes*MINUTE);
       const restarts=sample.metrics?.restarts?.find(x=>x.source_id===r.source_id);
       const recent=restarts?.recent??0,age=now-Date.parse(sample.metrics?.since||'');
       add('restarts',r.source_id,info,`${recent} automatic pipeline respawns in the last 15 minutes`,
-        disabled?'inactive':!expected||!known(age)?'unknown':recent>=th.restartCount?'bad':age>=WINDOW?'ok':'unknown');
+        disabled?'inactive':!expected||r.diagnostic||!known(age)?'unknown':recent>=th.restartCount?'bad':age>=WINDOW?'ok':'unknown');
       for(const protocol of (r.protocols||[]).slice(0,4)){
         const q=sample.quality?.find(q=>q.source_id===r.source_id&&q.protocol===protocol&&
           (q.frequency===r.frequency||(!q.frequency&&String(r.frequency).includes(':'))));

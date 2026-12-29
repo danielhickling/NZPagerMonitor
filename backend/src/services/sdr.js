@@ -362,6 +362,7 @@ let restartTimer     = null;
 let consecutiveFails = 0;
 let isFirstStart     = true;
 let generation       = 0;
+let diagnosticLease = null;
 let singleDongleWatchdog = null;
 let logBuffer        = [];
 const MAX_LOG_LINES  = 300;
@@ -395,7 +396,7 @@ function getReceiverHealth() {
       restartable:(p?.cfg.mode||d.mode)!=='airband',
       gain:p?.cfg.mode === 'airband' ? null : flag(p?.rtlArgs,'-g'),
       ppm:p?.cfg.mode === 'airband' || !p ? null : flag(p.rtlArgs,'-p') || '0',
-      running,active:!!p,startedAt:p?.state.startedAt || null,lastMessage:p?.state.lastMessage || null,
+      running,diagnostic:!!p && diagnosticLease?.pipeline===p,active:!!p,startedAt:p?.state.startedAt || null,lastMessage:p?.state.lastMessage || null,
       failed:!!p?.state.error && !running};
   });
   if (process.env.DISABLE_SDR === 'true' && !rtlProc) return [];
@@ -430,7 +431,7 @@ function killOwnProcesses() {
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 async function startSdrPipeline({recovery=false}={}) {
-  if (stopping) return;
+  if (stopping || diagnosticLease) return;
   expectedRunning=true;
 
   killOwnProcesses();
@@ -594,6 +595,7 @@ async function startSdrPipeline({recovery=false}={}) {
 
 // ── Stop (intentional) ────────────────────────────────────────────────────────
 function stopSdrPipeline() {
+  diagnosticLease = null; // shutdown supersedes any outstanding diagnostic restoration
   expectedRunning=false;
   stopping = true;
   ++generation; // Intentional teardown must not count or restart stale child events.
@@ -612,6 +614,7 @@ function stopSdrPipeline() {
 
 // ── Restart (manual, from admin panel) ───────────────────────────────────────
 async function restartSdrPipeline({recovery=false}={}) {
+  if (diagnosticLease) throw new Error('RF diagnostics are running');
   logger.info('Receiver restart…');
   stopping = true;
   const restartGen = ++generation;
@@ -629,7 +632,7 @@ async function restartSdrPipeline({recovery=false}={}) {
 
 // ── Auto-restart after unexpected exit ────────────────────────────────────────
 function scheduleRestart() {
-  if (restartTimer || stopping) return;
+  if (restartTimer || stopping || diagnosticLease) return;
   consecutiveFails++;
   // Exponential back-off: 5s, 10s, 20s, 40s … max 60s
   const delay = Math.min(5000 * Math.pow(2, consecutiveFails - 1), 60_000);
@@ -833,12 +836,12 @@ function spawnDonglePipeline(dongle, label, myGen) {
   }
   const maintenanceBusy=()=>{try{return require('./webUpdateJob').busy();}catch(_){return true;}};
   const schedulePerDongleRestart = (supervised=false) => {
-    if (perDongleTimer || retrying || stopping || !isCurrent()) return false;
+    if (perDongleTimer || retrying || stopping || diagnosticLease || !isCurrent()) return false;
     if(supervised && (maintenanceBusy()||!state.running||state.error||dongle.mode==='airband'))return false;
     perDongleTimer = setTimeout(async () => {
       perDongleTimer = null; retrying=true;
       try{
-        if (stopping || !isCurrent()) return;
+        if (stopping || diagnosticLease || !isCurrent()) return;
         if(supervised && !state.error && (maintenanceBusy()||!protocolSupervision.canRestart(dongleSourceId,tunedFrequency)))return;
         const idx = donglePipelines.findIndex(p => p.state === state);
         if (idx === -1) return;
@@ -849,7 +852,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
           if(device===null||String(device)!==String(dongle.device))return;
           resolved={...dongle,device:String(device)};
         }else resolved=await resolveDongleDevice(dongle);
-        if (stopping || !isCurrent() || (supervised&&!state.error&&(maintenanceBusy()||!protocolSupervision.canRestart(dongleSourceId,tunedFrequency)))) return;
+        if (stopping || diagnosticLease || !isCurrent() || (supervised&&!state.error&&(maintenanceBusy()||!protocolSupervision.canRestart(dongleSourceId,tunedFrequency)))) return;
         if(supervised&&donglePipelines.some(p=>p.state!==state&&String(p.cfg.device)===String(resolved.device)))return;
         logger.info(`${label} ${supervised?'Protocol supervision: restarting this receiver':'Retrying dongle'}…`);
         dispose(); state.running=false; broadcastDongleStatus();
@@ -896,7 +899,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
   rtl.on('error',  e => { if (!isCurrent()) return; logger.error(`${label} ${sourceName}: ${e.message}`);  if (!stopping) onFail(sourceName,  e.message); });
   if (mmon) mmon.on('error', e => { if (!isCurrent()) return; logger.error(`${label} mmon: ${e.message}`);     if (!stopping) onFail('mmon',    e.message); });
 
-  return { rtlProc: rtl, mmonProc: mmon, dataStream, cfg: dongle, label, state, watchdog, rtlArgs, mmonArgs, socket, voiceSockets, configPath, tunedFrequency, dispose, requestRestart:()=>schedulePerDongleRestart(true) };
+  return { rtlProc: rtl, mmonProc: mmon, dataStream, cfg: dongle, label, state, watchdog, rtlArgs, mmonArgs, socket, voiceSockets, configPath, tunedFrequency, dispose, idle:()=>!retired&&!perDongleTimer&&!retrying&&state.running&&!state.error, requestRetry:()=>schedulePerDongleRestart(), requestRestart:()=>schedulePerDongleRestart(true) };
 }
 
 function broadcastDongleStatus() {
@@ -929,7 +932,7 @@ function stopMultiDonglePipelines() {
 // Only local plain rtl_fm receivers are eligible. Never restart an unrelated
 // receiver, a voice/airband pipeline, a remote client or the operating system.
 function restartSupervisedReceiver(source,frequency){
-  if(stopping||restartTimer||process.env.DISABLE_SDR==='true')return false;
+  if(stopping||restartTimer||diagnosticLease||process.env.DISABLE_SDR==='true')return false;
   try{if(require('./webUpdateJob').busy())return false;}catch(_){return false;}
   const matches=getReceiverHealth().filter(r=>r.source_id===source && r.frequency===frequency);
   if(matches.length!==1||!matches[0].running||!matches[0].restartable)return false;
@@ -940,4 +943,90 @@ function restartSupervisedReceiver(source,frequency){
   const matchesP=donglePipelines.filter(p=>buildDongleSourceId(p.cfg)===source&&p.tunedFrequency===frequency);
   return matchesP.length===1&&matchesP[0].requestRestart();
 }
-module.exports = { startSdrPipeline, stopSdrPipeline, restartSdrPipeline, getStatus, getLogs, getReceiverHealth, restartSupervisedReceiver };
+// Commission only an explicitly identified, running plain RTL-FM receiver.
+function diagnosticCandidates(){
+  if(!expectedRunning||stopping||restartTimer||diagnosticLease||donglePipelines.length<2||
+    process.env.DISABLE_SDR==='true'||!donglePipelines.every(p=>p.idle()))return [];
+  return donglePipelines.filter(p=>{
+    const serial=String(p.cfg.serial||'').trim(),f=parseFreqHz(p.tunedFrequency);
+    return serial && donglePipelines.filter(q=>String(q.cfg.serial||'').trim()===serial).length===1 &&
+      donglePipelines.filter(q=>String(q.cfg.device)===String(p.cfg.device)).length===1 &&
+      p.cfg.mode!=='airband'&&!p.rtlArgs?.some(a=>['-T','-D','-O'].includes(a)) &&
+      Number.isFinite(f)&&f>=24000000&&f<=1700000000;
+  }).map(p=>({source:buildDongleSourceId(p.cfg),serial:p.cfg.serial,frequency:p.tunedFrequency,
+    frequencyHz:parseFreqHz(p.tunedFrequency),gain:p.rtlArgs[p.rtlArgs.indexOf('-g')+1],
+    ppm:p.rtlArgs.includes('-p')?p.rtlArgs[p.rtlArgs.indexOf('-p')+1]:'0'}));
+}
+function reserveDiagnostic(source,attached){
+  const candidate=diagnosticCandidates().find(c=>c.source===source);
+  if(!candidate)throw new Error('Choose a running, serial-identified plain FM receiver; all local pipelines must be stable.');
+  if(require('./webUpdateJob').busy())throw new Error('System maintenance is running.');
+  const pipeline=donglePipelines.find(p=>buildDongleSourceId(p.cfg)===source);
+  if(!Array.isArray(attached)||!donglePipelines.every(p=>p.cfg.serial&&
+    attached.filter(d=>d.serial===p.cfg.serial).length===1&&
+    attached.some(d=>d.serial===p.cfg.serial&&String(d.index)===String(p.cfg.device))))
+    throw new Error('All local dongles must have unique detected serials and matching device indexes.');
+  const lease={pipeline,candidate,generation};
+  diagnosticLease=lease;
+  pipeline.dispose(); pipeline.state.running=false; pipeline.state.error=null;
+  unregisterSource(source);
+  broadcastDongleStatus();
+  return lease;
+}
+const leased = lease => diagnosticLease===lease && generation===lease.generation && expectedRunning;
+async function diagnosticDevice(lease,{restoring=false}={}){
+  if(!leased(lease))throw new Error('Receiver reservation ended.');
+  const list=await require('./rtlDevices').listAttachedDongles();
+  if(!leased(lease))throw new Error('Receiver reservation ended.');
+  const matches=list.filter(d=>d.serial===lease.candidate.serial);
+  // Never use the normal index fallback during a diagnostic. Require the
+  // same USB topology as the running configuration on every stage.
+  if(matches.length!==1||String(matches[0].index)!==String(lease.pipeline.cfg.device)||
+    (!restoring&&donglePipelines.some(p=>p!==lease.pipeline&&p.cfg.serial&&
+      (list.filter(d=>d.serial===p.cfg.serial).length!==1||!list.some(d=>d.serial===p.cfg.serial&&String(d.index)===String(p.cfg.device))))))
+    throw new Error('USB device identity/order changed. Reconnect and restart receivers before retrying.');
+  return matches[0].index;
+}
+async function waitDiagnosticRelease(lease){
+  const children=[lease.pipeline.rtlProc,lease.pipeline.mmonProc].filter(Boolean);
+  const exited=p=>p.exitCode!=null||p.signalCode!=null||p.pid==null;
+  for(let i=0;i<30;i++){
+    if(!leased(lease))throw new Error('Receiver reservation ended.');
+    if(children.every(exited))return;
+    if(i===15)for(const p of children)if(!exited(p))try{p.kill('SIGKILL');}catch(_){}
+    await sleep(100);
+  }
+  throw new Error('Receiver did not release its device.');
+}
+async function releaseDiagnostic(lease){
+  if(!leased(lease))return false;
+  let restored=false,newPipeline=null;
+  try{
+    await waitDiagnosticRelease(lease);
+    const device=await diagnosticDevice(lease,{restoring:true});
+    if(!leased(lease))return false;
+    const index=donglePipelines.indexOf(lease.pipeline);
+    if(index<0)return false;
+    const p=lease.pipeline;
+    newPipeline=spawnDonglePipeline({...p.cfg,device:String(device)},p.label,generation);
+    donglePipelines[index]=newPipeline;
+  }catch(e){
+    if(leased(lease)){lease.pipeline.state.error='RF diagnostic restoration: '+e.message;}
+  }finally{
+    if(leased(lease)){
+      diagnosticLease=null;broadcastDongleStatus();
+      // A separate receiver failure during the measurement is recovered now;
+      // do not start a competing hardware process while a test owns the USB.
+      for(const p of donglePipelines)if(p!==lease.pipeline&&p.state.error)p.requestRetry();
+    }
+  }
+  if(newPipeline){
+    for(let i=0;i<30&&generation===lease.generation&&expectedRunning;i++){
+      if(newPipeline.state.running&&!newPipeline.state.error){restored=true;break;}
+      if(newPipeline.state.error)break;
+      await sleep(500);
+    }
+  }
+  return restored;
+}
+module.exports = { startSdrPipeline, stopSdrPipeline, restartSdrPipeline, getStatus, getLogs, getReceiverHealth, restartSupervisedReceiver, diagnosticCandidates, reserveDiagnostic, diagnosticDevice, waitDiagnosticRelease, releaseDiagnostic };

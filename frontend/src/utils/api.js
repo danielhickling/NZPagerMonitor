@@ -49,6 +49,9 @@ export const adminSaveSystemHealth = body => A('PUT','/admin/system/health/confi
 export const adminTestSystemHealth = () => A('POST','/admin/system/health/test');
 export const adminCheckSystemIntegrity = () => A('POST','/admin/system/health/integrity');
 export const adminFetchDependencyInventory = () => A('GET', '/admin/update/dependencies');
+export const adminFetchRfDiagnostics = () => A('GET','/admin/sdr/rf-diagnostics');
+export const adminStartRfDiagnostics = body => A('POST','/admin/sdr/rf-diagnostics/start',body);
+export const adminCancelRfDiagnostics = () => A('POST','/admin/sdr/rf-diagnostics/cancel');
 export const adminFetchReceiverHealth = (hours=24) => A('GET', '/admin/sdr/health?hours='+(hours===168?168:24));
 export const adminFetchProtocolSupervision = () => A('GET','/admin/sdr/protocol-supervision');
 export const adminSaveProtocolSupervision = rules => A('PUT','/admin/sdr/protocol-supervision',{rules});

@@ -128,14 +128,33 @@ router.post('/sdr/protocol-supervision/pause', platformOnly, (req,res)=>{
     res.json(result);
   }catch(e){res.status(400).json({error:e.message});}
 });
-router.get('/sdr/config',   platformOnly, (_req, res) => res.json(getSdrConfig()));
-router.post('/sdr/config',  platformOnly, (req, res)  => {
-  try {
-    saveSdrConfig(req.body); restartSdrPipeline();
-    addAuditLog(req.session?.username||'admin', 'sdr.config', `freq=${req.body.RTL_FM_FREQ||'?'}`);
-    res.json({ ok: true });
+const {fromEnv,validateRtlFm,assignmentErrors,planDongles}=require('../utils/rtlFmConfig');
+function validateReceiverConfigs(dongles,env={}){
+  if(!Array.isArray(dongles)||dongles.some(d=>!d||typeof d!=='object'||Array.isArray(d)))throw new Error('Invalid receiver configuration.');
+  const errors=assignmentErrors(dongles);
+  if(errors.length)throw new Error(errors.join(' '));
+  const warnings=[];
+  for(const [i,d] of dongles.entries()){
+    if(d.mode==='airband')continue; // rtl_airband has a separate configuration format
+    try{warnings.push(...validateRtlFm(d,env,{strict:true}).warnings.map(w=>'Receiver '+(i+1)+': '+w));}
+    catch(e){throw new Error('Receiver '+(i+1)+': '+e.message);}
   }
-  catch (e) { res.status(500).json({ error: e.message }); }
+  return warnings;
+}
+router.get('/sdr/config',   platformOnly, (_req, res) => res.json(getSdrConfig()));
+router.post('/sdr/config', platformOnly, (req,res)=>{
+  const {clearDongles,...submitted}=req.body||{};
+  const cfg={...getSdrConfig(),...submitted};
+  let warnings;
+  try{warnings=validateRtlFm(fromEnv({...process.env,...cfg}),{},{strict:true}).warnings;}
+  catch(e){return res.status(400).json({error:e.message});}
+  try{
+    saveSdrConfig(cfg);
+    if(clearDongles===true)saveDongleConfigs(null);
+    restartSdrPipeline().catch(e=>logger.error('SDR restart failed: '+e.message));
+    addAuditLog(req.session?.username||'admin','sdr.config',`freq=${cfg.RTL_FM_FREQ||'?'}`);
+    res.json({ok:true,warnings});
+  }catch(e){res.status(500).json({error:e.message});}
 });
 
 // Turns findVoiceChannelConflicts' structured output into one readable sentence for the
@@ -159,9 +178,21 @@ router.get('/sdr/dongles',  platformOnly, (_req, res) => { try{ res.json(getDong
 router.get('/sdr/detected-dongles', platformOnly, async (_req, res) => {
   try { res.json(await listAttachedDongles()); } catch(e){ res.status(500).json({error:e.message}); }
 });
-router.put('/sdr/dongles',  platformOnly, (req, res)  => {
-  try {
-    const dongles = Array.isArray(req.body) ? req.body : [];
+router.put('/sdr/dongles', platformOnly, async (req,res)=>{
+  const dongles=req.body;
+  let warnings;
+  try{
+    warnings=validateReceiverConfigs(dongles,process.env);
+    if(dongles.length===1)throw new Error('Use single-receiver settings or configure at least two dongles.');
+    if(dongles.length){
+      const plan=planDongles(dongles,await listAttachedDongles());
+      const conflicts=plan.filter(r=>r.error&&/assigned to more than one|Duplicate configured|ambiguous/.test(r.error));
+      if(conflicts.length)throw new Error(conflicts.map(r=>r.error).join(' '));
+      warnings.push(...plan.filter(r=>r.error).map(r=>r.error));
+    }
+  }catch(e){return res.status(400).json({error:e.message});}
+  try{
+    if(rfDiagnostics.busy()||webUpdate.busy())return res.status(409).json({error:'Wait for system maintenance or RF diagnostics to finish.'});
     const conflicts = require('../services/audioRelay').findVoiceChannelConflicts(dongles, { type: 'local' });
     if (conflicts.length > 0) {
       return res.status(409).json({ error: describeChannelConflicts(conflicts), conflicts });
@@ -170,7 +201,7 @@ router.put('/sdr/dongles',  platformOnly, (req, res)  => {
     // Don't restart here — caller will restart after setting all configs
     addAuditLog(req.session?.username||'admin', 'sdr.dongles', `count=${dongles.length}`);
     require('../services/websocket').broadcast({ type: 'voice_channels_changed' });
-    res.json({ ok: true });
+    res.json({ ok: true, warnings });
   } catch(e){ res.status(500).json({error:e.message}); }
 });
 
@@ -1085,6 +1116,7 @@ router.put('/sdr-clients/:id/config', platformOnly, (req, res) => {
   try {
     const clientId = decodeURIComponent(req.params.id);
     const dongles = Array.isArray(req.body?.dongles) ? req.body.dongles : [req.body];
+    try{validateReceiverConfigs(dongles);}catch(e){return res.status(400).json({error:e.message});}
     const conflicts = require('../services/audioRelay').findVoiceChannelConflicts(dongles, { type: 'remote', clientId });
     if (conflicts.length > 0) {
       return res.status(409).json({ error: describeChannelConflicts(conflicts), conflicts });

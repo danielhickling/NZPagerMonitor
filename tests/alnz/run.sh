@@ -59,4 +59,6 @@ node --test tests/alnz/test_update_changelog.js
 echo '=== Managed dependency maintenance ==='
 node --test tests/alnz/test_dependency_maintenance.js
 node --test tests/alnz/test_web_updates.js
+echo "=== Validated RTL-FM options and serial assignments ==="
+node --test tests/alnz/test_rtl_fm_config.js
 echo 'All source-level ALNZ regression checks passed.'

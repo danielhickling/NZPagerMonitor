@@ -10,6 +10,7 @@ const path  = require('path');
 const fs    = require('fs');
 const os    = require('os');
 const WebSocket = require('ws');
+const {validateRtlFm,assignmentErrors}=require('./rtlFmConfig');
 
 // ── Config ────────────────────────────────────────────────────────────────────
 const SERVER_URL = (process.env.SERVER_URL || 'http://192.168.1.100:3000').replace(/\/$/, '');
@@ -51,6 +52,7 @@ function buildGlobalDongleDefaults() {
     resampleRate:   process.env.RTL_FM_RESAMPLE_RATE       || '',
     lowpass:        process.env.RTL_FM_LOWPASS             || '',
     tunerBandwidth: process.env.RTL_FM_TUNER_BANDWIDTH     || '',
+    biasT:          process.env.RTL_FM_BIAS_T              || '0',
     directSampling: process.env.RTL_FM_DIRECT_SAMPLING     || '0',
     offsetTuning:   process.env.RTL_FM_OFFSET_TUNING       || '0',
     protocols:      process.env.MULTIMON_PROTOCOLS         || 'POCSAG1200',
@@ -85,6 +87,7 @@ function buildDongleConfigs() {
         return arr.map((d, i) => ({
           ...global,
           device: String(i),   // default device index = position in array
+          biasT:'0',           // do not inherit power from global settings in multi mode
           ...d,                 // override with per-dongle settings
           device: String(d.device ?? i),
         }));
@@ -149,8 +152,8 @@ function listAttachedDongles() {
 async function resolveDeviceIndex(serial) {
   if (!serial) return null;
   const list  = await listAttachedDongles();
-  const match = list.find(d => d.serial === serial);
-  return match ? match.index : null;
+  const matches = list.filter(d => d.serial === serial);
+  return matches.length === 1 ? matches[0].index : null;
 }
 
 // ── Logging ───────────────────────────────────────────────────────────────────
@@ -167,21 +170,9 @@ function log(level, msg) {
 
 // ── CLI arg builders ──────────────────────────────────────────────────────────
 function buildRtlArgs(cfg) {
-  const args = [];
-  cfg.freq.split(':').forEach(f => args.push('-f', f.trim()));
-  args.push('-M', cfg.modulation);
-  args.push('-s', cfg.sampleRate);
-  args.push('-g', cfg.gain);
-  args.push('-d', cfg.device);
-  if (cfg.ppm            && cfg.ppm            !== '0') args.push('-p', cfg.ppm);
-  if (cfg.squelch        && cfg.squelch        !== '0') args.push('-l', cfg.squelch);
-  if (cfg.resampleRate)                                  args.push('-r', cfg.resampleRate);
-  if (cfg.lowpass)                                       args.push('-E', cfg.lowpass);
-  if (cfg.tunerBandwidth)                                args.push('-T', cfg.tunerBandwidth);
-  if (cfg.directSampling && cfg.directSampling !== '0') args.push('-D', cfg.directSampling);
-  if (cfg.offsetTuning   && cfg.offsetTuning   !== '0') args.push('-O', cfg.offsetTuning);
-  args.push('-');
-  return args;
+  const result=validateRtlFm(cfg);
+  for(const warning of result.warnings)log('warn','RTL-FM: '+warning);
+  return result.args;
 }
 
 function buildMmonArgs(cfg) {
@@ -625,6 +616,8 @@ function dongleKey(cfg) {
 // dongles are already fully config-driven (services/sdr.js), just diffed instead of
 // torn down and rebuilt wholesale each time.
 function reconcileDongles(pipelines, serverDongles) {
+  const errors=assignmentErrors(serverDongles);
+  if(errors.length){log('error',errors.join(' '));return;}
   const incomingKeys = new Set(serverDongles.map(dongleKey));
 
   for (const [key, p] of pipelines) {
@@ -647,7 +640,7 @@ function reconcileDongles(pipelines, serverDongles) {
       // merge over here, so any field the admin left unset would otherwise come through as
       // literally undefined (crashing buildMmonArgs' cfg.protocols.split, etc). Seed it from
       // the same global .env defaults every other dongle on this Pi inherits from.
-      const merged = { ...buildGlobalDongleDefaults(), device: String(pipelines.size), ...d, device: String(d.device ?? pipelines.size) };
+      const merged = { ...buildGlobalDongleDefaults(), biasT:'0', device: String(pipelines.size), ...d, device: String(d.device ?? pipelines.size) };
       const p = createPipeline(merged, pipelines.size);
       pipelines.set(key, p);
       p.start();
@@ -691,7 +684,7 @@ async function pollConfig(pipelines) {
       sampleRate: mainCfg.sampleRate, gain: mainCfg.gain,
       device: mainCfg.device, ppm: mainCfg.ppm,
       squelch: mainCfg.squelch, resampleRate: mainCfg.resampleRate,
-      lowpass: mainCfg.lowpass, tunerBandwidth: mainCfg.tunerBandwidth,
+      lowpass: mainCfg.lowpass, biasT: mainCfg.biasT,
       directSampling: mainCfg.directSampling, offsetTuning: mainCfg.offsetTuning,
       protocols: mainCfg.protocols, verbosity: mainCfg.verbosity,
       quiet: mainCfg.quiet, inputFormat: mainCfg.inputFormat,
@@ -854,7 +847,9 @@ function createPipeline(baseCfg, index) {
       const idx = await resolveDeviceIndex(cfg.serial);
       if (stopping || myGen !== generation) return;
       if (idx === null) {
-        log('warn', `${label} serial ${cfg.serial} not currently detected — falling back to configured device=${cfg.device ?? 0}`);
+        log('warn', `${label} serial ${cfg.serial} not detected or ambiguous — waiting for the correct receiver`);
+        scheduleRestart();
+        return;
       } else {
         spawnCfg = { ...cfg, device: String(idx) };
       }
@@ -1052,7 +1047,7 @@ async function main() {
         // Mirrors reconcileDongles()'s two merge paths: an already-known dongle merges the
         // server config onto its local .env-derived base, a brand new one merges onto the
         // shared global defaults.
-        return local ? mergeConfig(local, d) : { ...global, device: String(i), ...d, device: String(d.device ?? i) };
+        return local ? mergeConfig(local, d) : { ...global, biasT:'0', device: String(i), ...d, device: String(d.device ?? i) };
       });
     } else {
       dongleConfigs = localConfigs.map(c => mergeConfig(c, initial.config));
@@ -1060,6 +1055,8 @@ async function main() {
     log('info', 'Applied saved server config before first start');
   }
 
+  const assignmentProblems=assignmentErrors(dongleConfigs);
+  if(assignmentProblems.length){log('error',assignmentProblems.join(' '));return;}
   log('info', `Dongles: ${dongleConfigs.length}`);
   dongleConfigs.forEach((c, i) => log('info', `  [${i}] device=${c.device} freq=${c.freq} protocols=${c.protocols}`));
 

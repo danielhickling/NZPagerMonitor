@@ -55,8 +55,8 @@ function listAttachedDongles() {
 async function resolveDeviceIndex(serial) {
   if (!serial) return null;
   const list  = await listAttachedDongles();
-  const match = list.find(d => d.serial === serial);
-  return match ? match.index : null;
+  const matches = list.filter(d => d.serial === serial);
+  return matches.length === 1 ? matches[0].index : null;
 }
 
 module.exports = { listAttachedDongles, resolveDeviceIndex };

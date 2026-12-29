@@ -2,6 +2,12 @@
 
 The project display name is NZ Pager Monitor.
 
+## 20261229-033
+- Replace the incorrect RTL-FM tuner bandwidth switch with an explicit, default-off Bias-T control. Never emit `-T 0`; enabled Bias-T emits only `-T` before stdout. Legacy bandwidth values are ignored at runtime and nonzero values are rejected on new saves.
+- Validate RTL-FM frequency, modulation, sample/resample rate, gain, integer PPM, device, squelch and supported post-process options before saving and launching. Use common R820T gain suggestions, custom gains, and explicit automatic gain. Correct direct and offset tuning to `-E` options; unsupported Q-ADC rejected.
+- Reject duplicate configured serial/index assignments and detected mixed assignments; resolve local multi-receiver serials from one USB enumeration. An unplugged/ambiguous receiver waits for its own identity instead of claiming another dongle; other receivers remain running.
+- Apply corrected argument builder to standalone client software; update clients separately. Add configuration warnings, receiver isolation and compatibility tests. No message, database, LINZ or AI changes.
+
 ## 20261229-032
 - Add platform-admin Settings → SDR → RF Diagnostics for local multi-dongle installations with unique serial numbers. Run an explicitly confirmed, bounded gain sweep or USB/sample-clock stability test on one selected receiver; other running pipelines are not intentionally stopped.
 - Confirm device identity and exclusive release before capture, block overlapping SDR configuration and system web updates, support cancel and attempt restoration of the original pipeline with audio verification. Protocol supervision pauses during tests; the diagnostic receiver is not classified as failed merely for pausing.

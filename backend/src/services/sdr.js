@@ -13,7 +13,8 @@ const { parseLocation, geocodeAddress } = require('../utils/parseLocation');
 const { resolveAliasHome } = require('../utils/aliasPlace');
 const { buildDongleSourceId } = require('../utils/dongleSource');
 const { loadSdrConfigIntoEnv, getDongleConfigs, getMessageNormalizations } = require('./config');
-const { resolveDeviceIndex } = require('./rtlDevices');
+const { listAttachedDongles } = require('./rtlDevices');
+const { fromEnv, validateRtlFm, planDongles } = require('../utils/rtlFmConfig');
 const logger = require('../utils/logger');
 const protocolSupervision = require('./protocolSupervision');
 const {recordRestart} = require('./healthMetrics');
@@ -27,24 +28,12 @@ const parseLine = createLineParser({normCapcode, getMessageNormalizations});
 const {spawnReceiver} = require('./dependencyRuntime');
 
 // ── Build CLI args from process.env ───────────────────────────────────────────
-function buildRtlFmArgs() {
-  const e = process.env;
-  const args = [];
-  (e.RTL_FM_FREQ || '152.240M').split(':').forEach(f => args.push('-f', f.trim()));
-  args.push('-M', e.RTL_FM_MODULATION || 'fm');
-  args.push('-s', e.RTL_FM_SAMPLE_RATE || '22050');
-  args.push('-g', e.RTL_FM_GAIN || '40');
-  args.push('-d', e.RTL_FM_DEVICE_INDEX || '0');
-  if (e.RTL_FM_PPM && e.RTL_FM_PPM !== '0')         args.push('-p', e.RTL_FM_PPM);
-  if (e.RTL_FM_SQUELCH && e.RTL_FM_SQUELCH !== '0') args.push('-l', e.RTL_FM_SQUELCH);
-  if (e.RTL_FM_RESAMPLE_RATE)                        args.push('-r', e.RTL_FM_RESAMPLE_RATE);
-  if (e.RTL_FM_LOWPASS) e.RTL_FM_LOWPASS.split(',').forEach(f => args.push('-E', f.trim()));
-  if (e.RTL_FM_TUNER_BANDWIDTH)                      args.push('-T', e.RTL_FM_TUNER_BANDWIDTH);
-  if (e.RTL_FM_DIRECT_SAMPLING)                      args.push('-D', e.RTL_FM_DIRECT_SAMPLING);
-  if (e.RTL_FM_OFFSET_TUNING === '1')                args.push('-O');
-  args.push('-');
-  return args;
+function checkedRtlArgs(dongle) {
+  const result=validateRtlFm(dongle,process.env);
+  for(const warning of result.warnings)logger.warn('RTL-FM: '+warning);
+  return result.args;
 }
+function buildRtlFmArgs() { return checkedRtlArgs(fromEnv(process.env)); }
 
 function buildMmonArgs() {
   const e = process.env;
@@ -81,46 +70,12 @@ function isMultiDongle() {
   return Array.isArray(d) && d.length > 1;
 }
 
-// Resolves a dongle's live USB device index from its serial (stable across reboots/replugs),
-// falling back to the config's own `device` value — unchanged — when no serial is set, or
-// when that serial isn't currently detected (dongle temporarily unplugged), so a missing
-// dongle degrades gracefully instead of taking the whole batch down.
-async function resolveDongleDevice(dongle) {
-  if (!dongle.serial) return dongle;
-  const idx = await resolveDeviceIndex(dongle.serial);
-  if (idx === null) {
-    logger.warn(`Dongle serial ${dongle.serial} not currently detected — falling back to configured device=${dongle.device ?? 0}`);
-    return dongle;
-  }
-  return { ...dongle, device: String(idx) };
+// Resolve the complete set from one enumeration; never use another
+// receiver's index when a configured serial is missing or ambiguous.
+async function resolveDonglePlan(configs) {
+  return planDongles(configs,await listAttachedDongles());
 }
-
-function buildRtlFmArgsForDongle(dongle) {
-  const e    = process.env;
-  const args = [];
-  const freq = dongle.freq || e.RTL_FM_FREQ || '152.240M';
-  freq.split(':').forEach(f => args.push('-f', f.trim()));
-  args.push('-M', dongle.modulation     || e.RTL_FM_MODULATION     || 'fm');
-  args.push('-s', dongle.sampleRate     || e.RTL_FM_SAMPLE_RATE    || '22050');
-  args.push('-g', dongle.gain           || e.RTL_FM_GAIN           || '40');
-  args.push('-d', String(dongle.device ?? 0));
-  const ppm = dongle.ppm || e.RTL_FM_PPM;
-  if (ppm && ppm !== '0') args.push('-p', ppm);
-  const sql = dongle.squelch || e.RTL_FM_SQUELCH;
-  if (sql && sql !== '0') args.push('-l', sql);
-  const resample = dongle.resampleRate || e.RTL_FM_RESAMPLE_RATE;
-  if (resample) args.push('-r', resample);
-  const lowpass = dongle.lowpass || e.RTL_FM_LOWPASS;
-  if (lowpass) args.push('-E', lowpass);
-  const tbw = dongle.tunerBandwidth || e.RTL_FM_TUNER_BANDWIDTH;
-  if (tbw) args.push('-T', tbw);
-  const ds = dongle.directSampling || e.RTL_FM_DIRECT_SAMPLING;
-  if (ds && ds !== '0') args.push('-D', ds);
-  const ot = dongle.offsetTuning || e.RTL_FM_OFFSET_TUNING;
-  if (ot && ot !== '0') args.push('-O', ot);
-  args.push('-');
-  return args;
-}
+function buildRtlFmArgsForDongle(dongle) { return checkedRtlArgs(dongle); }
 
 function buildMmonArgsForDongle(dongle) {
   const e    = process.env;
@@ -390,11 +345,11 @@ function getReceiverHealth() {
       p?.mmonProc?.exitCode == null && p?.mmonProc?.signalCode == null;
     return {source_id:id,label:d.label || id,serial:d.serial || null,device:p?.cfg.device ?? d.device,
       frequency:p?.tunedFrequency || dongleTune(d),
-      protocols:p ? protocolSupervision.protocolsFromArgs(p.mmonArgs) :
+      protocols:p?.mmonArgs ? protocolSupervision.protocolsFromArgs(p.mmonArgs) :
         d.mode==='airband'&&d.pocsagEnabled===false ? [] :
         protocolSupervision.normalizeProtocols(d.protocols||process.env.MULTIMON_PROTOCOLS||'POCSAG1200'),
       restartable:(p?.cfg.mode||d.mode)!=='airband',
-      gain:p?.cfg.mode === 'airband' ? null : flag(p?.rtlArgs,'-g'),
+      gain:p?.cfg.mode === 'airband'||!p?.rtlArgs ? null : flag(p.rtlArgs,'-g')||'auto',
       ppm:p?.cfg.mode === 'airband' || !p ? null : flag(p.rtlArgs,'-p') || '0',
       running,diagnostic:!!p && diagnosticLease?.pipeline===p,active:!!p,startedAt:p?.state.startedAt || null,lastMessage:p?.state.lastMessage || null,
       failed:!!p?.state.error && !running};
@@ -406,9 +361,9 @@ function getReceiverHealth() {
     frequency:rtlProc ? sdrStatus.freq : singleTune(),
     protocols:protocolSupervision.protocolsFromArgs(rtlProc ? sdrStatus.mmonArgs : buildMmonArgs()),
     restartable:true,
-    gain:rtlProc ? flag(sdrStatus.rtlArgs,'-g') : null,
+    gain:rtlProc ? flag(sdrStatus.rtlArgs,'-g')||'auto' : null,
     ppm:rtlProc ? flag(sdrStatus.rtlArgs,'-p') || '0' : null,
-    running,active:!!rtlProc,failed:!!sdrStatus.error && !running && !!rtlProc,
+    running,active:!!rtlProc,failed:!!sdrStatus.error && !running && expectedRunning,
     startedAt:rtlProc ? sdrStatus.startedAt : null,lastMessage:sdrStatus.lastMessage || null}];
 }
 
@@ -451,9 +406,10 @@ async function startSdrPipeline({recovery=false}={}) {
   const rawDongles = getDongleConfigs();
   if (Array.isArray(rawDongles) && rawDongles.length > 1) {
     logger.info(`Starting ${rawDongles.length} SDR dongles in parallel`);
-    const dongles = await Promise.all(rawDongles.map(resolveDongleDevice));
+    const plan = await resolveDonglePlan(rawDongles);
+    const dongles = plan.map(r=>r.cfg);
     if (myGen !== generation) return; // superseded while we were enumerating hardware
-    donglePipelines       = dongles.map((d, i) => spawnDonglePipeline(d, `[dongle-${d.device ?? i}]`, myGen));
+    donglePipelines       = plan.map((r,i)=>startPlannedDongle(r, `[dongle-${r.cfg.device ?? i}]`, myGen));
     if(recovery)for(const d of dongles)recordRestart(buildDongleSourceId(d));
     sdrStatus.running     = false;
     sdrStatus.startedAt   = new Date().toISOString();
@@ -466,7 +422,7 @@ async function startSdrPipeline({recovery=false}={}) {
     sdrStatus.dongleStatuses = donglePipelines.map(p => ({
       device: p.cfg.device, freq: p.cfg.freq, protocols: p.cfg.protocols, label: p.label,
       nickname: p.cfg.label || null, serial: p.cfg.serial || null,
-      running: false, error: null, lastMessage: null,
+      running: false, error: p.state.error, lastMessage: null,
       rtlArgs: p.rtlArgs, mmonArgs: p.mmonArgs,
     }));
     broadcast({ type: 'sdr_status', status: getStatus() });
@@ -479,7 +435,14 @@ async function startSdrPipeline({recovery=false}={}) {
   sdrStatus.dongleStatuses = null;
 
   // ── Single dongle mode (original) ─────────────────────────────────────────
-  const rtlArgs  = buildRtlFmArgs();
+  let rtlArgs;
+  try { rtlArgs=buildRtlFmArgs(); }
+  catch (err) {
+    sdrStatus.running=false; sdrStatus.error=err.message; sdrStatus.rtlArgs=null;
+    addLog('system','Invalid receiver configuration: '+err.message);
+    broadcast({type:'sdr_status',status:getStatus()});
+    return;
+  }
   const mmonArgs = buildMmonArgs();
   const tunedFrequency = singleTune();
   logger.info(`rtl_fm ${rtlArgs.join(' ')}`);
@@ -748,6 +711,48 @@ function handleLine(line, sourceId = 'sdr', receiver = {}) {
   logger.info(`[${rawMsg.protocol}] ${rawMsg.capcode}: ${rawMsg.message.substring(0, 80)}`);
 }
 
+// A missing or invalid receiver remains visible as stopped; healthy receivers
+// keep receiving. Only the waiting receiver is retried after fresh enumeration.
+function startPlannedDongle(result,label,myGen){
+  if(!result.error){
+    try{return spawnDonglePipeline(result.cfg,label,myGen);}
+    catch(e){result={...result,error:e.message};}
+  }
+  const cfg=result.cfg,source=buildDongleSourceId(cfg);
+  const state={running:false,error:result.error,lastMessage:null,startedAt:null};
+  logger.warn(label+' '+state.error);
+  registerSource(source);
+  let timer=null,retired=false;
+  const current=()=>!retired&&!stopping&&myGen===generation;
+  function retry(){
+    if(timer||!current())return false;
+    timer=setTimeout(async()=>{
+      timer=null;
+      if(!current())return;
+      if(diagnosticLease){retry();return;}
+      try{
+        const index=donglePipelines.findIndex(p=>p.state===state);
+        if(index<0)return;
+        const planned=await resolveDonglePlan(donglePipelines.map(p=>p.cfg));
+        if(!current()||diagnosticLease){retry();return;}
+        const next=planned[index];
+        if(!next||next.error){state.error=next?.error||'Receiver unavailable';broadcastDongleStatus();retry();return;}
+        if(donglePipelines.some((p,j)=>j!==index&&p.rtlProc&&p.rtlProc.exitCode==null&&p.rtlProc.signalCode==null&&
+          String(p.cfg.device)===String(next.cfg.device)&&(!p.cfg.serial||p.cfg.mode==='airband'||next.cfg.mode==='airband'))){
+          state.error='USB index changed; restart receivers to safely reassign this device.';broadcastDongleStatus();retry();return;
+        }
+        retired=true;
+        donglePipelines[index]=startPlannedDongle(next,label,myGen);
+        recordRestart(source);broadcastDongleStatus();
+      }catch(e){state.error=e.message;if(current()){broadcastDongleStatus();retry();}}
+    },10000);
+    return true;
+  }
+  retry();
+  return {cfg,label,state,rtlProc:null,mmonProc:null,rtlArgs:null,mmonArgs:null,tunedFrequency:dongleTune(cfg),
+    dispose:()=>{retired=true;clearTimeout(timer);},idle:()=>false,requestRestart:()=>false,requestRetry:retry};
+}
+
 // ── Multi-dongle pipeline spawner ─────────────────────────────────────────────
 function spawnDonglePipeline(dongle, label, myGen) {
   const dongleSourceId = buildDongleSourceId(dongle);
@@ -821,7 +826,6 @@ function spawnDonglePipeline(dongle, label, myGen) {
     }
   });
 
-  const otherPipelinesAlive = () => donglePipelines.some(p => p.state !== state && p.rtlProc && p.rtlProc.exitCode === null);
 
   // A retired pipeline must not deliver buffered pages or trigger a second
   // recovery when either of its children exits.
@@ -845,15 +849,11 @@ function spawnDonglePipeline(dongle, label, myGen) {
         if(supervised && !state.error && (maintenanceBusy()||!protocolSupervision.canRestart(dongleSourceId,tunedFrequency)))return;
         const idx = donglePipelines.findIndex(p => p.state === state);
         if (idx === -1) return;
-        // For optional protocol recovery, never fall back to another serial.
-        let resolved;
-        if(supervised && dongle.serial){
-          const device=await resolveDeviceIndex(dongle.serial);
-          if(device===null||String(device)!==String(dongle.device))return;
-          resolved={...dongle,device:String(device)};
-        }else resolved=await resolveDongleDevice(dongle);
+        // Resolve all current assignments, not a stale numeric fallback.
+        const plan=await resolveDonglePlan(donglePipelines.map(p=>p.cfg));
+        const resolved=plan[idx];
         if (stopping || diagnosticLease || !isCurrent() || (supervised&&!state.error&&(maintenanceBusy()||!protocolSupervision.canRestart(dongleSourceId,tunedFrequency)))) return;
-        if(supervised&&donglePipelines.some(p=>p.state!==state&&String(p.cfg.device)===String(resolved.device)))return;
+        if(supervised&&(resolved.error||String(resolved.cfg.device)!==String(dongle.device)))return;
         logger.info(`${label} ${supervised?'Protocol supervision: restarting this receiver':'Retrying dongle'}…`);
         dispose(); state.running=false; broadcastDongleStatus();
         // Release USB before opening it again; a user stop or update supersedes this retry.
@@ -861,7 +861,12 @@ function spawnDonglePipeline(dongle, label, myGen) {
         if(stopping||myGen!==generation)return;
         const idx2=donglePipelines.findIndex(p=>p.state===state);
         if(idx2===-1)return;
-        donglePipelines[idx2]=spawnDonglePipeline(resolved,label,myGen);
+        const fresh=(await resolveDonglePlan(donglePipelines.map(p=>p.cfg)))[idx2];
+        if(stopping||myGen!==generation||donglePipelines[idx2]?.state!==state)return;
+        if(!fresh.error&&donglePipelines.some((p,j)=>j!==idx2&&p.rtlProc&&p.rtlProc.exitCode==null&&p.rtlProc.signalCode==null&&
+          String(p.cfg.device)===String(fresh.cfg.device)&&(!p.cfg.serial||p.cfg.mode==='airband'||fresh.cfg.mode==='airband')))
+          fresh.error='USB index changed; restart receivers to safely reassign this device.';
+        donglePipelines[idx2]=startPlannedDongle(fresh,label,myGen);
         recordRestart(dongleSourceId);
         broadcastDongleStatus();
       }catch(e){
@@ -885,8 +890,7 @@ function spawnDonglePipeline(dongle, label, myGen) {
     state.error   = err;
     recordFailure(dongleSourceId, dongle.freq, dongle.serial, src === 'watchdog');
     broadcastDongleStatus();
-    if (otherPipelinesAlive()) schedulePerDongleRestart();
-    else scheduleRestart();
+    schedulePerDongleRestart();
   };
 
   const onExit = (src) => (c, s) => {
@@ -951,7 +955,7 @@ function diagnosticCandidates(){
     const serial=String(p.cfg.serial||'').trim(),f=parseFreqHz(p.tunedFrequency);
     return serial && donglePipelines.filter(q=>String(q.cfg.serial||'').trim()===serial).length===1 &&
       donglePipelines.filter(q=>String(q.cfg.device)===String(p.cfg.device)).length===1 &&
-      p.cfg.mode!=='airband'&&!p.rtlArgs?.some(a=>['-T','-D','-O'].includes(a)) &&
+      p.cfg.mode!=='airband'&&Array.isArray(p.rtlArgs)&&p.rtlArgs.includes('-g')&&!p.rtlArgs.some(a=>['-T','-D','-O','direct','offset'].includes(a)) &&
       Number.isFinite(f)&&f>=24000000&&f<=1700000000;
   }).map(p=>({source:buildDongleSourceId(p.cfg),serial:p.cfg.serial,frequency:p.tunedFrequency,
     frequencyHz:parseFreqHz(p.tunedFrequency),gain:p.rtlArgs[p.rtlArgs.indexOf('-g')+1],
@@ -1011,7 +1015,10 @@ async function releaseDiagnostic(lease){
     newPipeline=spawnDonglePipeline({...p.cfg,device:String(device)},p.label,generation);
     donglePipelines[index]=newPipeline;
   }catch(e){
-    if(leased(lease)){lease.pipeline.state.error='RF diagnostic restoration: '+e.message;}
+    if(leased(lease)){
+      const p=lease.pipeline,index=donglePipelines.indexOf(p);
+      if(index>=0)donglePipelines[index]=startPlannedDongle({cfg:p.cfg,error:'RF diagnostic restoration: '+e.message},p.label,generation);
+    }
   }finally{
     if(leased(lease)){
       diagnosticLease=null;broadcastDongleStatus();

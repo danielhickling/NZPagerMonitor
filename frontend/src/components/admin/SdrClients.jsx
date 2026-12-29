@@ -1,3 +1,4 @@
+import RtlFmField from './RtlFmField.jsx';
 import { useState, useEffect, useRef } from 'react';
 import { Wifi, WifiOff, Trash2, RefreshCw, Activity, Settings2, ChevronDown, ChevronUp, Save, Download, Pencil, Check, X, Radio, Terminal } from 'lucide-react';
 import { useSite } from '../../context/SiteContext.jsx';
@@ -22,15 +23,15 @@ const CFG_FIELDS = [
   { key:'freq',           label:'Frequency (-f)',      placeholder:'173.250M', hint:'Use : to scan multiple: 173.250M:152.240M',         group:'rtl' },
   { key:'modulation',     label:'Modulation (-M)',     placeholder:'fm',       hint:'fm | am | usb | lsb | wbfm | raw',                  group:'rtl' },
   { key:'sampleRate',     label:'Sample rate (-s)',    placeholder:'22050',    hint:'Hz — 22050 recommended for POCSAG',                 group:'rtl' },
-  { key:'gain',           label:'Gain (-g)',           placeholder:'40',       hint:'dB — 0 = auto AGC, 40 = typical',                  group:'rtl' },
-  { key:'device',         label:'Device index (-d)',   placeholder:'0',        hint:'Legacy fallback, only used when Serial above is not set', group:'rtl' },
+  { key:'gain',           label:'Gain (-g)',           placeholder:'40',       hint:'dB — auto = automatic, 0 = 0 dB, 40 = typical',                  group:'rtl' },
+  { key:'device',         label:'Device index (-d)',   placeholder:'0',        hint:'Index only when no serial is set; no fallback if serial is missing', group:'rtl' },
   { key:'ppm',            label:'PPM (-p)',            placeholder:'0',        hint:'Frequency correction (run rtl_test -p)',             group:'rtl' },
   { key:'squelch',        label:'Squelch (-l)',        placeholder:'0',        hint:'0 = disabled',                                      group:'rtl' },
   { key:'resampleRate',   label:'Resample rate (-r)',   placeholder:'',         hint:'Hz — leave empty to skip',                               group:'rtl' },
   { key:'lowpass',        label:'Post-process (-E)',    placeholder:'',         hint:'dc | deemp | edge | direct | offset (leave empty to disable)', group:'rtl' },
-  { key:'tunerBandwidth', label:'Tuner bandwidth (-T)', placeholder:'',         hint:'Hz — 0 = auto, leave empty to skip',                     group:'rtl' },
-  { key:'directSampling', label:'Direct sampling (-D)', placeholder:'0',        hint:'0 = off, 1 = I-ADC, 2 = Q-ADC (HF <28 MHz)',             group:'rtl' },
-  { key:'offsetTuning',   label:'Offset tuning (-O)',   placeholder:'0',        hint:'0 = off, 1 = on',                                        group:'rtl' },
+  { key:'biasT', label:'Bias-T antenna power (-T)', placeholder:'0', hint:'Off for passive antennas; requires updated client software',                     group:'rtl' },
+  { key:'directSampling', label:'Direct sampling (-E)', placeholder:'0',        hint:'0 = off, 1 = direct sampling (hardware dependent)',             group:'rtl' },
+  { key:'offsetTuning',   label:'Offset tuning (-E)',   placeholder:'0',        hint:'0 = off, 1 = on',                                        group:'rtl' },
   { key:'protocols',      label:'Protocols (-a)',       placeholder:'POCSAG1200', hint:'Space-separated: POCSAG512 POCSAG1200 POCSAG2400 FLEX', group:'mmon' },
   { key:'verbosity',      label:'Verbosity (-v)',       placeholder:'',         hint:'0 = quiet, 1 = errors, 2 = info, 3 = verbose, 4 = debug', group:'mmon' },
   { key:'quiet',          label:'Quiet mode (-q)',      placeholder:'1',        hint:'1 = on (suppress banner), 0 = off',                      group:'mmon' },
@@ -118,7 +119,7 @@ function ClientCard({ client, configs, channels, onRemove, onSaveConfig, onRenam
   const save = async () => {
     setSaving(true);
     try {
-      const r = await onSaveConfig(client.id, { dongles });
+      const r = await onSaveConfig(client.id, { dongles: dongles.map(({tunerBandwidth,...d})=>({...d,biasT:String(d.biasT||'0')})) });
       flashCfg('ok', `Config saved (v${r.version}) — client will pick up in ≤60s`);
     } catch (e) { flashCfg('err', e.message); }
     finally { setSaving(false); }
@@ -414,9 +415,7 @@ function ClientCard({ client, configs, channels, onRemove, onSaveConfig, onRenam
                 {CFG_FIELDS.filter(f => f.group === 'rtl').map(f => (
                   <div key={f.key}>
                     <label className="pm-label"><FieldLabel text={f.label} /></label>
-                    <input className="pm-input" value={d[f.key] || ''}
-                      onChange={e => updateDongle(i, f.key, e.target.value)}
-                      placeholder={i === 0 ? (live[f.key] || f.placeholder) : f.placeholder}/>
+                    <RtlFmField field={f} value={d[f.key]??''} onChange={v=>updateDongle(i,f.key,v)} placeholder={i===0?(live[f.key]||f.placeholder):f.placeholder}/>
                     <div style={{ fontSize:'0.62rem', color:'var(--text-3)', marginTop:'0.15rem' }}>{f.hint}</div>
                   </div>
                 ))}

@@ -9,7 +9,7 @@ const orgKey = (orgId, base) => `org:${orgId}:${base}`;
 const SDR_KEYS = [
   'RTL_FM_FREQ','RTL_FM_MODULATION','RTL_FM_SAMPLE_RATE','RTL_FM_GAIN',
   'RTL_FM_DEVICE_INDEX','RTL_FM_PPM','RTL_FM_SQUELCH','RTL_FM_RESAMPLE_RATE',
-  'RTL_FM_LOWPASS','RTL_FM_TUNER_BANDWIDTH','RTL_FM_DIRECT_SAMPLING','RTL_FM_OFFSET_TUNING',
+  'RTL_FM_LOWPASS','RTL_FM_BIAS_T','RTL_FM_TUNER_BANDWIDTH','RTL_FM_DIRECT_SAMPLING','RTL_FM_OFFSET_TUNING',
   'MULTIMON_PROTOCOLS','MULTIMON_VERBOSITY','MULTIMON_QUIET','MULTIMON_INPUT_FORMAT',
   'MULTIMON_POCSAG_SPECIAL','MULTIMON_POCSAG_CHARSET','MULTIMON_POCSAG_MODE',
 ];
@@ -45,7 +45,7 @@ function saveDongleConfigs(dongles) {
 function loadSdrConfigIntoEnv() {
   const cfg = getSdrConfig();
   for (const [k, v] of Object.entries(cfg)) {
-    if (v && SDR_KEYS.includes(k)) process.env[k] = String(v);
+    if (v != null && SDR_KEYS.includes(k)) process.env[k] = String(v);
   }
   logger.info('SDR config loaded into env');
 

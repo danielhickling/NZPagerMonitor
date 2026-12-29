@@ -108,7 +108,7 @@ test('actual SDR coordinator reserves only selected pipeline, verifies identity 
     './deadair':{registerSource:id=>registered.add(id),unregisterSource:id=>registered.delete(id)},
     '../utils/parseLocation':{},'../utils/aliasPlace':{},'./config':{getDongleConfigs:()=>cfgs,loadSdrConfigIntoEnv:noop},
     './rtlDevices':{resolveDeviceIndex:async s=>attached.find(d=>d.serial===s)?.index??null,listAttachedDongles:async()=>attached},
-    '../utils/logger':logger,'./protocolSupervision':{protocolsFromArgs:()=>['FLEX'],alerts:()=>[]},
+    '../utils/logger':logger,'./protocolSupervision':{protocolsFromArgs:()=>['FLEX'],normalizeProtocols:()=>['FLEX'],alerts:()=>[]},
     './healthMetrics':{recordRestart:noop},'./receiverDiagnostics':{recordFailure:noop},
     './flexMultipart':{createMultipart:()=>({clear:noop})},'../utils/decoderLine':{createLineParser:()=>()=>null},
     './dependencyRuntime':{spawnReceiver},'./dedup':{},'./webUpdateJob':{busy:()=>false}};
@@ -136,6 +136,23 @@ test('actual SDR coordinator reserves only selected pipeline, verifies identity 
     assert.equal(children.length,6);
     assert.deepEqual(children[4].args,children[0].args);
     assert.equal(children[2].signalCode,null);
+    assert.equal(sdr.getReceiverHealth().every(r=>r.running),true);
+    // Unplug fixture A before starting: B must receive, A must never start
+    // on B's index, and reconnecting A must restore only that receiver.
+    sdr.stopSdrPipeline();
+    const before=children.length;
+    attached=[{serial:'fixture-B',index:0}];
+    await sdr.startSdrPipeline();
+    await new Promise(r=>setTimeout(r,40));
+    assert.equal(children.length,before+2);
+    assert.equal(children[before].args[children[before].args.indexOf('-f')+1],'157.950M');
+    assert.match(sdr.getStatus().dongleStatuses.find(r=>r.serial==='fixture-A').error,/not detected/);
+    assert.equal(sdr.getReceiverHealth().find(r=>r.serial==='fixture-B').running,true);
+    attached=[{serial:'fixture-B',index:0},{serial:'fixture-A',index:1}];
+    for(let i=0;i<130&&!sdr.getReceiverHealth().find(r=>r.serial==='fixture-A').running;i++)await new Promise(r=>setTimeout(r,100));
+    assert.equal(children.length,before+4);
+    assert.equal(children[before].signalCode,null);
+    assert.equal(children[before+2].args[children[before+2].args.indexOf('-d')+1],'1');
     assert.equal(sdr.getReceiverHealth().every(r=>r.running),true);
   }finally{
     sdr.stopSdrPipeline();Module._load=original;delete require.cache[sdrPath];

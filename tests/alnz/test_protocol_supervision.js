@@ -139,7 +139,7 @@ test('mocked SDR pipeline: optional restart retires only target; cancelled recov
     './deadair':{registerSource:quiet,unregisterSource:quiet,recordMessage:quiet},
     '../utils/parseLocation':{},'../utils/aliasPlace':{},
     './config':{loadSdrConfigIntoEnv:quiet,getDongleConfigs:()=>config,getMessageNormalizations:()=>[]},
-    './rtlDevices':{resolveDeviceIndex:async serial=>Number(serial)-1},
+    './rtlDevices':{listAttachedDongles:async()=>config.map(d=>({serial:d.serial,index:Number(d.device)}))},
     '../utils/logger':logs,
     './protocolSupervision':{...actualRequire('./protocolSupervision'),alerts:()=>[],canRestart:()=>allowed,record:(...a)=>observations.push(a)},
     './receiverDiagnostics':{recordFailure:quiet,recordDecoded:()=>({increment:quiet})},

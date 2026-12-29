@@ -1,3 +1,4 @@
+import RtlFmField from './RtlFmField.jsx';
 import { useState, useEffect } from 'react';
 import { Play, Square, RotateCcw, Save, ChevronDown, ChevronUp, Terminal, Plus, Trash2 } from 'lucide-react';
 import { adminSdrStart, adminSdrStop, adminSdrRestart, adminFetchSdrConfig, adminSdrSetConfig } from '../../utils/api.js';
@@ -20,24 +21,24 @@ const api  = (m, p, b) => fetch(`${BASE}${p}`, {
 const DONGLE_DEFAULTS = {
   label:'', device:'0', freq:'173.250M', modulation:'fm', sampleRate:'22050',
   gain:'40', ppm:'0', squelch:'0', resampleRate:'', lowpass:'',
-  tunerBandwidth:'', directSampling:'0', offsetTuning:'0',
+  biasT:'0', directSampling:'0', offsetTuning:'0',
   protocols:'POCSAG1200', verbosity:'', quiet:'1', inputFormat:'', pocsagSpecial:'0', charset:'', pocsagMode:'',
   mode:'single', voiceChannelIds:[], pocsagEnabled:true,
 };
 const DONGLE_FIELDS = [
   { key:'label',          label:'Label',               hint:'Optional feed/archive label for this dongle',             group:'meta' },
-  { key:'device',         label:'Device index (-d)',   hint:'Legacy fallback, only used when Serial above is not set',  group:'rtl' },
+  { key:'device',         label:'Device index (-d)',   hint:'Index used only if no serial selected; no fallback when a serial is missing',  group:'rtl' },
   { key:'freq',           label:'Frequency (-f)',      hint:'e.g. 173.250M or 173.250M:152.240M',                   group:'rtl' },
   { key:'modulation',     label:'Modulation (-M)',     hint:'fm | am | usb | lsb | wbfm | raw',                     group:'rtl' },
   { key:'sampleRate',     label:'Sample rate (-s)',    hint:'Hz — 22050 recommended for POCSAG',                    group:'rtl' },
-  { key:'gain',           label:'Gain (-g)',           hint:'dB — 0 = auto AGC, 40 = typical',                      group:'rtl' },
-  { key:'ppm',            label:'PPM (-p)',            hint:'Frequency correction (run rtl_test -p)',                group:'rtl' },
+  { key:'gain',           label:'Gain (-g)',           hint:'dB or auto; 0 = 0 dB',                      group:'rtl' },
+  { key:'ppm',            label:'PPM (-p)',            hint:'Integer PPM (−1000 to 1000); 0 if unknown',                group:'rtl' },
   { key:'squelch',        label:'Squelch (-l)',        hint:'0 = disabled',                                         group:'rtl' },
   { key:'resampleRate',   label:'Resample rate (-r)',   hint:'Hz — leave empty to skip',                                 group:'rtl' },
   { key:'lowpass',        label:'Post-process (-E)',    hint:'dc | deemp | edge | direct | offset (leave empty to disable)', group:'rtl' },
-  { key:'tunerBandwidth', label:'Tuner bandwidth (-T)', hint:'Hz — 0 = auto, leave empty to skip',                      group:'rtl' },
-  { key:'directSampling', label:'Direct sampling (-D)', hint:'0 = off, 1 = I-ADC, 2 = Q-ADC (HF <28 MHz)',              group:'rtl' },
-  { key:'offsetTuning',   label:'Offset tuning (-O)',   hint:'0 = off, 1 = on',                                         group:'rtl' },
+  { key:'biasT', label:'Bias-T antenna power (-T)', hint:'Off by default; compatible powered antennas only',                      group:'rtl' },
+  { key:'directSampling', label:'Direct sampling (-E)', hint:'0 = off (VHF), 1 = direct sampling (hardware dependent)',              group:'rtl' },
+  { key:'offsetTuning',   label:'Offset tuning (-E)',   hint:'0 = off, 1 = on',                                         group:'rtl' },
   { key:'protocols',      label:'Protocols (-a)',       hint:'Space-separated: POCSAG512 POCSAG1200 POCSAG2400 FLEX',    group:'mmon' },
   { key:'verbosity',      label:'Verbosity (-v)',       hint:'0 = quiet, 1 = errors, 2 = info, 3 = verbose, 4 = debug',  group:'mmon' },
   { key:'quiet',          label:'Quiet mode (-q)',      hint:'1 = on (suppress banner), 0 = off',                       group:'mmon' },
@@ -55,15 +56,15 @@ const FIELD_GROUPS = [
       { key: 'RTL_FM_FREQ',            label: 'Frequency (-f)',          hint: 'e.g. 152.240M or 152.240M:157.450M for multiple' },
       { key: 'RTL_FM_MODULATION',      label: 'Modulation (-M)',         hint: 'fm | am | usb | lsb | wbfm | raw' },
       { key: 'RTL_FM_SAMPLE_RATE',     label: 'Sample rate (-s)',        hint: 'Hz — 22050 recommended for POCSAG' },
-      { key: 'RTL_FM_GAIN',            label: 'Gain (-g)',               hint: '0 = auto AGC, 40 = typical' },
+      { key: 'RTL_FM_GAIN',            label: 'Gain (-g)',               hint: 'dB or auto; 0 = 0 dB' },
       { key: 'RTL_FM_DEVICE_INDEX',    label: 'Device index (-d)',       hint: '0 = first dongle, 1 = second, …' },
-      { key: 'RTL_FM_PPM',             label: 'PPM correction (-p)',     hint: 'Frequency correction (run rtl_test -p)' },
+      { key: 'RTL_FM_PPM',             label: 'PPM correction (-p)',     hint: 'Integer PPM (−1000 to 1000); 0 if unknown' },
       { key: 'RTL_FM_SQUELCH',         label: 'Squelch (-l)',            hint: '0 = disabled' },
       { key: 'RTL_FM_RESAMPLE_RATE',   label: 'Resample rate (-r)',      hint: 'Leave empty to skip' },
       { key: 'RTL_FM_LOWPASS',         label: 'Post-process (-E)',       hint: 'dc | deemp | edge | direct | offset (leave empty to disable)' },
-      { key: 'RTL_FM_TUNER_BANDWIDTH', label: 'Tuner bandwidth (-T)',    hint: 'Hz — 0 = auto, leave empty to skip' },
-      { key: 'RTL_FM_DIRECT_SAMPLING', label: 'Direct sampling (-D)',    hint: '0 = off, 1 = I-ADC, 2 = Q-ADC (HF <28 MHz)' },
-      { key: 'RTL_FM_OFFSET_TUNING',   label: 'Offset tuning (-O)',      hint: '0 = off, 1 = on' },
+      { key: 'RTL_FM_BIAS_T', label: 'Bias-T antenna power (-T)', hint: 'Off for passive antennas' },
+      { key: 'RTL_FM_DIRECT_SAMPLING', label: 'Direct sampling (-E)',    hint: '0 = off (VHF), 1 = direct sampling (hardware dependent)' },
+      { key: 'RTL_FM_OFFSET_TUNING',   label: 'Offset tuning (-E)',      hint: '0 = off, 1 = on' },
     ],
   },
   {
@@ -86,6 +87,7 @@ export default function SdrControl({ sdrStatus }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving]   = useState(false);
   const [msg, setMsg]         = useState(null);
+  const [warnings,setWarnings]=useState([]);
   const [open, setOpen]       = useState({ 0: true, 1: true });
   const [dongles, setDongles] = useState([]);   // [] = single dongle mode
   const [multiMode, setMultiMode] = useState(false);
@@ -127,15 +129,15 @@ export default function SdrControl({ sdrStatus }) {
     try {
       if (multiMode && dongles.length > 1) {
         // Save dongle configs then explicitly restart
-        const r = await api('PUT', '/admin/sdr/dongles', dongles);
+        const r = await api('PUT', '/admin/sdr/dongles', dongles.map(d=>({...d,tunerBandwidth:'0'})));
         if (!r.ok) throw new Error(r.error || 'Save failed');
         await adminSdrRestart();
         flash('ok', `${dongles.length} dongles configured — pipeline restarting…`);
+        setWarnings(r.warnings||[]);
       } else {
-        // Clear dongle configs first, then save single config (which triggers restart)
-        const r = await api('PUT', '/admin/sdr/dongles', []);
-        if (!r.ok) throw new Error(r.error || 'Save failed');
-        await adminSdrSetConfig(config);
+        // Validate before clearing the saved multi-receiver configuration.
+        const r=await adminSdrSetConfig({...config,RTL_FM_TUNER_BANDWIDTH:'0',clearDongles:true});
+        setWarnings(r?.warnings||[]);
         flash('ok', 'Config applied — pipeline restarting…');
       }
     } catch (e) { flash('err', e.message); }
@@ -163,6 +165,10 @@ export default function SdrControl({ sdrStatus }) {
         <Terminal size={16} style={{ color: 'var(--accent-green)' }} /> SDR Pipeline Control
       </h2>
 
+      {warnings.length>0&&<div className="pm-card" style={{marginBottom:'1rem',color:'var(--accent-amber)'}}>
+        <strong>Receiver configuration warnings</strong>
+        <ul>{[...new Set(warnings)].map(w=><li key={w}>{w}</li>)}</ul>
+      </div>}
       {/* Status + controls */}
       <div className="pm-card" style={{ marginBottom: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
@@ -288,12 +294,7 @@ export default function SdrControl({ sdrStatus }) {
                   {group.fields.map(f => (
                     <div key={f.key}>
                       <label className="pm-label"><FieldLabel text={f.label} /></label>
-                      <input
-                        className="pm-input"
-                        value={config[f.key] || ''}
-                        onChange={e => setConfig(c => ({ ...(c && typeof c === 'object' ? c : {}), [f.key]: e.target.value }))}
-                        placeholder={f.hint}
-                      />
+                      <RtlFmField field={f} value={config[f.key] ?? ''} onChange={v=>setConfig(c=>({...c,[f.key]:v}))}/>
                     </div>
                   ))}
                 </div>
@@ -364,7 +365,7 @@ export default function SdrControl({ sdrStatus }) {
                         {detected.map(dev => {
                           const usedElsewhere = dongles.some((x, j) => j !== i && x.serial === dev.serial);
                           return (
-                            <option key={dev.serial} value={dev.serial} disabled={usedElsewhere}>
+                            <option key={dev.index} value={dev.serial} disabled={usedElsewhere||detected.filter(x=>x.serial===dev.serial).length!==1}>
                               {dev.vendor} {dev.product} — SN:{dev.serial}{usedElsewhere ? ' (assigned to another dongle)' : ''}
                             </option>
                           );
@@ -375,7 +376,7 @@ export default function SdrControl({ sdrStatus }) {
                       </select>
                       <div style={{ fontSize:'0.68rem', color:'var(--text-3)', marginTop:'0.2rem' }}>
                         {detected.length === 0
-                          ? 'No dongles detected on this server — burn a unique serial with rtl_eeprom first, then reload this page.'
+                          ? 'No dongles detected on this server — connect receivers and reload this page.'
                           : `${detected.length} dongle(s) currently detected on this server.`}
                       </div>
                     </div>
@@ -440,9 +441,7 @@ export default function SdrControl({ sdrStatus }) {
                       {DONGLE_FIELDS.filter(f => f.group === 'rtl').map(f => (
                         <div key={f.key}>
                           <label className="pm-label"><FieldLabel text={f.label} /></label>
-                          <input className="pm-input" value={d[f.key] ?? ''}
-                            onChange={e => updateDongle(i, f.key, e.target.value)}
-                            placeholder={f.hint} />
+                          <RtlFmField field={f} value={d[f.key]??''} onChange={v=>updateDongle(i,f.key,v)}/>
                         </div>
                       ))}
                     </div>

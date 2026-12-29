@@ -2,6 +2,11 @@
 
 The project display name is NZ Pager Monitor.
 
+## 20261229-034
+- Add New Zealand — Auckland (NZST/NZDT) to the existing server timezone selector and en-NZ to the date/time locale selector. The IANA Pacific/Auckland zone follows daylight-saving changes automatically.
+- Show the selected zone in the timezone preview; existing server formatting uses the configured timezone for supported notification timestamps and backup filenames. Feed and map timestamps retain browser-local time; no change to stored UTC timestamps, receiver configuration or existing regional selections.
+- Test Auckland summer/winter formatting and both annual daylight-saving transitions.
+
 ## 20261229-033
 - Replace the incorrect RTL-FM tuner bandwidth switch with an explicit, default-off Bias-T control. Never emit `-T 0`; enabled Bias-T emits only `-T` before stdout. Legacy bandwidth values are ignored at runtime and nonzero values are rejected on new saves.
 - Validate RTL-FM frequency, modulation, sample/resample rate, gain, integer PPM, device, squelch and supported post-process options before saving and launching. Use common R820T gain suggestions, custom gains, and explicit automatic gain. Correct direct and offset tuning to `-E` options; unsupported Q-ADC rejected.

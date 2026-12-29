@@ -61,4 +61,6 @@ node --test tests/alnz/test_dependency_maintenance.js
 node --test tests/alnz/test_web_updates.js
 echo "=== Validated RTL-FM options and serial assignments ==="
 node --test tests/alnz/test_rtl_fm_config.js
+echo '=== New Zealand regional settings ==='
+node --test tests/alnz/test_nz_timezone.js
 echo 'All source-level ALNZ regression checks passed.'

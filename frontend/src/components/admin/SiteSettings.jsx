@@ -9,6 +9,7 @@ const DEFAULTS = { siteName: 'PagerMonitor', siteDescription: 'Real-time pager d
 
 const TIMEZONES = [
   { value: '', label: '— Not set (use server default) —' },
+  { value: 'Pacific/Auckland', label: 'New Zealand — Auckland (NZST/NZDT)' },
   { value: 'Europe/Ljubljana',  label: 'Europe/Ljubljana (CET/CEST)' },
   { value: 'Europe/Zagreb',     label: 'Europe/Zagreb (CET/CEST)' },
   { value: 'Europe/Belgrade',   label: 'Europe/Belgrade (CET/CEST)' },
@@ -38,6 +39,7 @@ const TIMEZONES = [
 
 const LOCALES = [
   { value: '', label: '— Not set (use browser default) —' },
+  { value: 'en-NZ', label: 'en-NZ — English (New Zealand)' },
   { value: 'sl-SI', label: 'sl-SI — Slovenian' },
   { value: 'en-US', label: 'en-US — English (US)' },
   { value: 'en-GB', label: 'en-GB — English (UK)' },
@@ -373,8 +375,8 @@ export default function SiteSettings({ onResetMap }) {
             ))}
           </select>
           <div style={{ fontSize:'0.72rem', color:'var(--text-3)', marginTop:'0.3rem' }}>
-            Timezone used when formatting times in email and push notifications.
-            Current time: {new Date().toLocaleTimeString(locale || undefined, { timeZone: timezone || undefined, hour12, hour:'2-digit', minute:'2-digit', second:'2-digit' })}
+            Timezone used when formatting times in email and push notifications. New Zealand time follows NZST/NZDT automatically.
+            Preview: {new Date().toLocaleTimeString(locale || undefined, { timeZone: timezone || undefined, ...(timezone ? {timeZoneName:'short'} : {}), hour12, hour:'2-digit', minute:'2-digit', second:'2-digit' })}
           </div>
         </div>
 
